@@ -517,8 +517,46 @@ app.post("/api/quote/:id/comment", authMiddleware, async (req, res) => {
             createdAt: new Date(),
         };
 
+
+
         quote.comments.push(newComment);
+
+        console.log(comment)
+        console.log(userId)
+        console.log(newComment._id)
+
         await quote.save();
+
+        const n8nResponse = await fetch("http://localhost:5678/webhook/new-comment", {
+            method: "POST",
+            headers: {
+                "Authorization": "Bearer N8N_SECRET_123456",
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                comment_id: newComment._id,
+                user_id: userId,
+                comment_text: comment,
+            })
+        });
+
+        const moderation = await n8nResponse.json();
+
+        console.log("🛡️ Moderation status:", moderation.status);
+
+        // 🛡️ If moderation flagged the comment as bad, remove it and reject
+        console.log(moderation.status)
+        if (moderation.status === "bad") {
+            quote.comments.pull(newComment._id);
+            await quote.save();
+
+            return res.status(403).json({
+                message: "Comment rejected by moderation",
+                reason,
+            });
+
+            
+        }
 
         const io = req.app.get("io");
         const roomName = `quote-${quote._id.toString()}`;
@@ -617,6 +655,9 @@ app.delete("/api/comments/:id", authMiddleware, adminMiddleware, async (req, res
         await quote.save();
 
         const updatedQuote = await Quote.findById(quote._id).populate(quotePopulate);
+
+
+        
 
         // 🔥 SOCKET EMIT: Broadcast to the specific quote room
         req.app.get("io").to(`quote-${quote._id.toString()}`).emit("comment-deleted", {
