@@ -116,7 +116,6 @@ const userSchema = new Schema<IUserDocument>(
       default: "",
       maxlength: 300,
     },
-    // Tags the user has liked – capped at 4
     likedTags: {
       type: [String],
       default: [],
@@ -125,14 +124,12 @@ const userSchema = new Schema<IUserDocument>(
         message: "A user can have at most 4 liked tags.",
       },
     },
-    // Users this person follows (array of User _ids)
     following: [
       {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
       },
     ],
-    // Users who follow this person
     followers: [
       {
         type: mongoose.Schema.Types.ObjectId,
@@ -140,30 +137,27 @@ const userSchema = new Schema<IUserDocument>(
       },
     ],
 
-    // ── Role ──────────────────────────────────────────
     role: {
       type: String,
       enum: ["user", "admin"],
       default: "user",
     },
 
-    // ── Ban ───────────────────────────────────────────
     ban: {
       isBanned: { type: Boolean, default: false },
-      reason:   { type: String,  default: null },
-      until:    { type: Date,    default: null },  // null = permanent
-      bannedAt: { type: Date,    default: null },
+      reason: { type: String, default: null },
+      until: { type: Date, default: null },
+      bannedAt: { type: Date, default: null },
     },
 
-    // ── Reports ───────────────────────────────────────
     reports: {
       totalReports: { type: Number, default: 0 },
       history: [
         {
           reporterId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
-          reason:     { type: String, required: true },
-          details:    { type: String, default: "" },
-          timestamp:  { type: Date, default: Date.now },
+          reason: { type: String, required: true },
+          details: { type: String, default: "" },
+          timestamp: { type: Date, default: Date.now },
         },
       ],
     },

@@ -16,7 +16,6 @@ const TopicsByLetter: React.FC = () => {
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
 
-  // تنظيف اسم ال topic
   const cleanTopicName = (name: string) => {
     if (!name) return "";
     return name
@@ -59,7 +58,6 @@ const TopicsByLetter: React.FC = () => {
       });
   }, [letter, page]);
 
-  // 🔥 pagination ذكية بالأرقام
   const getPagination = () => {
     const pages: (number | string)[] = [];
     const delta = 2;
@@ -88,7 +86,6 @@ const TopicsByLetter: React.FC = () => {
       <Header />
 
       <main className="max-w-[90rem] mx-auto px-4 py-20">
-        {/* Header */}
         <div className="mb-14">
           <Link
             to="/topics"
@@ -110,14 +107,12 @@ const TopicsByLetter: React.FC = () => {
           <div className="w-20 h-1.5 bg-[#b02060] rounded-full" />
         </div>
 
-        {/* Loading */}
         {loading ? (
           <div className="flex justify-center py-20">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#b02060]" />
           </div>
         ) : topics.length > 0 ? (
           <>
-            {/* Topics Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {topics.map((topic, index) => (
                 <Link
@@ -143,9 +138,7 @@ const TopicsByLetter: React.FC = () => {
               ))}
             </div>
 
-            {/* Pagination */}
             <div className="flex justify-center items-center gap-2 mt-16 flex-wrap">
-              {/* Prev */}
               <button
                 disabled={page === 1}
                 onClick={() =>
@@ -160,7 +153,6 @@ const TopicsByLetter: React.FC = () => {
                 ← previous
               </button>
 
-              {/* Numbers */}
               {getPagination().map((p, i) =>
                 p === "..." ? (
                   <span key={i} className="px-2 text-gray-400">
@@ -183,7 +175,6 @@ const TopicsByLetter: React.FC = () => {
                 )
               )}
 
-              {/* Next */}
               <button
                 disabled={page === totalPages}
                 onClick={() =>
@@ -192,7 +183,7 @@ const TopicsByLetter: React.FC = () => {
                 className={`px-3 py-2 rounded-full text-sm font-bold
                   ${page === totalPages
                     ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-                  : "bg-[#283d58] text-white hover:opacity-90"
+                    : "bg-[#283d58] text-white hover:opacity-90"
                   }`}
               >
                 Next→

@@ -9,5 +9,4 @@ COPY . .
 
 EXPOSE 5000
 
-# Start server using the script
 CMD ["npm", "run", "server"]

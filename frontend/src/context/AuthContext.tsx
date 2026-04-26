@@ -32,12 +32,11 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser]                       = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [isBanned, setIsBanned]               = useState(false);
-  const [banInfo, setBanInfo]                 = useState<BanInfo | null>(null);
+  const [isBanned, setIsBanned] = useState(false);
+  const [banInfo, setBanInfo] = useState<BanInfo | null>(null);
 
-  // ── Helper: clear all auth state ──────────────────────────
   const clearAuth = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -46,9 +45,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     delete axios.defaults.headers.common["Authorization"];
   };
 
-  // ── Boot: fetch fresh user from DB ────────────────────────
   useEffect(() => {
-    const token      = localStorage.getItem("token");
+    const token = localStorage.getItem("token");
     const storedUser = localStorage.getItem("user");
 
     if (!token) return;
@@ -60,7 +58,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .then((res) => {
         const freshUser: User = res.data;
 
-        // Ban check — authMiddleware may return 200 with ban embedded
         if (freshUser.ban?.isBanned) {
           const until = freshUser.ban.until;
           const isExpired = until && new Date(until) < new Date();
@@ -80,17 +77,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setBanInfo(null);
       })
       .catch((err) => {
-        // 403 with banned:true → ban middleware blocked us
         if (err.response?.status === 403 && err.response.data?.banned) {
           const { reason, until } = err.response.data;
           setBanInfo({ isBanned: true, reason, until: until ?? null });
           setIsBanned(true);
           if (storedUser) {
-            try { setUser(JSON.parse(storedUser)); } catch {}
+            try { setUser(JSON.parse(storedUser)); } catch { }
           }
           return;
         }
-        // Fallback for network errors
         if (storedUser) {
           try {
             setUser(JSON.parse(storedUser));
@@ -104,14 +99,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
   }, []);
 
-  // ── Real-time ban via socket ───────────────────────────────
   useEffect(() => {
     const handleBanned = (data: { ban: BanInfo }) => {
       setBanInfo(data.ban);
       setIsBanned(true);
       setIsAuthenticated(false);
       setUser((prev) => (prev ? { ...prev, ban: data.ban } : prev));
-      // Kill the session
       localStorage.removeItem("token");
       localStorage.removeItem("user");
       delete axios.defaults.headers.common["Authorization"];

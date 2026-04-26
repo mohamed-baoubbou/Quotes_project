@@ -1,25 +1,25 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import Header from "./components/header";
-import Main from "./components/main";
+import Main from "./pages/main";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
 import { AuthProvider } from "./context/AuthContext";
-import Authors from "./components/authors";
+import Authors from "./pages/authors";
 import AuthorsByLetter from "./pages/AuthorsByLetter";
-import Topics from "./components/topics";
+import Topics from "./pages/topics";
 import TopicsByLetter from "./pages/TopicsByLetter";
-import QuotesByTopic from "./components/QuotesByTopic";
-import Quotes from "./components/Quotes";
-import AuthorQuotes from "./components/authorQuotes";
+import QuotesByTopic from "./pages/QuotesByTopic";
+import Quotes from "./pages/Quotes";
+import AuthorQuotes from "./pages/authorQuotes";
 import { DirectoryProvider } from "./context/DirectoryContext";
-import QuoteDetail from "./components/QuoteDetail";
-import Friends from "./components/friends";
-import UserShow from "./components/UserShow";
-import UserEdit from "./components/UserEdit";
-import AdminRoute from "./components/AdminRoute";
-import AdminQuotes from "./components/AdminQuotes";
-import AdminUsers from "./components/AdminUsers";
+import QuoteDetail from "./pages/QuoteDetail";
+import Friends from "./pages/friends";
+import UserShow from "./pages/UserShow";
+import UserEdit from "./pages/UserEdit";
+import AdminRoute from "./pages/AdminRoute";
+import AdminQuotes from "./pages/AdminQuotes";
+import AdminUsers from "./pages/AdminUsers";
 import BannedPage from "./pages/BannedPage";
 import DailyQuotesPage from "./pages/DailyQuotesPage";
 import { useAuth } from "./context/AuthContext";
@@ -57,7 +57,6 @@ function AppContent() {
       <Route path="/user/show/:id" element={<UserShow />} />
       <Route path="/user/edit" element={<UserEdit />} />
 
-      {/* ── Admin Routes (guarded) ── */}
       <Route
         path="/admin/quotes"
         element={<AdminRoute><AdminQuotes /></AdminRoute>}

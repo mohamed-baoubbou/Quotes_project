@@ -25,18 +25,17 @@ interface DailyQuote {
 
 const TOPIC_COLORS: Record<string, { bg: string; text: string; border: string }> = {
     motivation: { bg: "bg-orange-100", text: "text-orange-700", border: "border-orange-200" },
-    life:       { bg: "bg-teal-100",   text: "text-teal-700",   border: "border-teal-200" },
-    success:    { bg: "bg-amber-100",  text: "text-amber-700",  border: "border-amber-200" },
-    love:       { bg: "bg-rose-100",   text: "text-rose-700",   border: "border-rose-200" },
-    wisdom:     { bg: "bg-violet-100", text: "text-violet-700", border: "border-violet-200" },
+    life: { bg: "bg-teal-100", text: "text-teal-700", border: "border-teal-200" },
+    success: { bg: "bg-amber-100", text: "text-amber-700", border: "border-amber-200" },
+    love: { bg: "bg-rose-100", text: "text-rose-700", border: "border-rose-200" },
+    wisdom: { bg: "bg-violet-100", text: "text-violet-700", border: "border-violet-200" },
 };
 
 const DailyQuotesPage: React.FC = () => {
     const { user: currentUser, isAuthenticated } = useAuth();
     const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
-    
-    // Default to today if no date in URL
+
     const getTodayStr = () => new Date().toISOString().split("T")[0];
     const currentDateStr = searchParams.get("date") || getTodayStr();
 
@@ -49,7 +48,6 @@ const DailyQuotesPage: React.FC = () => {
     const [selectedLikers, setSelectedLikers] = useState<any[]>([]);
 
     useEffect(() => {
-        // Fetch list of available dates so we can disable the Next/Prev buttons if needed
         axios.get("http://localhost:5000/api/daily-quotes/history?limit=100")
             .then(res => setAvailableDates(res.data.dates.map((d: any) => d.date)))
             .catch(err => console.error("Failed to load dates:", err));
@@ -69,7 +67,6 @@ const DailyQuotesPage: React.FC = () => {
             .finally(() => setLoading(false));
     }, [currentDateStr]);
 
-    // 📡 Real-time: sync like counts when any user likes/unlikes a daily quote
     useEffect(() => {
         const handleQuoteLiked = (data: { quoteId: string; likedBy: any[] }) => {
             setQuotes(prev =>
@@ -98,9 +95,9 @@ const DailyQuotesPage: React.FC = () => {
         try {
             const endpoint = action === 'like' ? 'toggle-like' : action === 'save' ? 'toggle-save' : 'share';
             const headers = isAuthenticated ? { Authorization: `Bearer ${localStorage.getItem("token")}` } : {};
-            
+
             const res = await axios.post(`http://localhost:5000/api/daily-quotes/${quoteId}/${endpoint}`, {}, { headers });
-            
+
             setQuotes(prev => prev.map(q => {
                 if (q._id !== quoteId) return q;
                 if (action === 'like') return { ...q, likedBy: res.data.likedBy };
@@ -116,31 +113,29 @@ const DailyQuotesPage: React.FC = () => {
     const displayDate = new Date(currentDateStr).toLocaleDateString('en-US', {
         weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
     });
-    
-    // Sort logic for available dates to power next/prev disabling accurately
+
     const sortedDates = [...availableDates].sort();
-    const hasNext = sortedDates.some(d => d > currentDateStr) || currentDateStr < getTodayStr(); 
+    const hasNext = sortedDates.some(d => d > currentDateStr) || currentDateStr < getTodayStr();
 
     return (
         <div className="min-h-screen bg-[#f8f9fa] flex flex-col">
             <Header />
 
             <main className="flex-1 w-full max-w-4xl mx-auto px-4 py-8">
-                
-                {/* ── Date Navigator ── */}
+
                 <div className="flex flex-col items-center justify-center mb-10 space-y-4">
                     <h1 className="text-2xl sm:text-4xl font-bold text-[#1e2d40]" style={{ fontFamily: "'Playfair Display', serif" }}>
                         Quotes of the Day
                     </h1>
-                    
+
                     <div className="flex items-center gap-2 sm:gap-4 bg-white px-2 py-1.5 border border-gray-200 rounded-full shadow-sm max-w-full overflow-x-auto">
-                        <button 
+                        <button
                             onClick={() => handleDateNav('prev')}
                             className="p-2 rounded-full hover:bg-gray-100 text-gray-500 transition-colors flex-shrink-0"
                         >
                             <ChevronLeft className="w-5 h-5" />
                         </button>
-                        
+
                         <div className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-4 cursor-pointer hover:bg-gray-50 rounded-full py-1 transition-colors flex-shrink-0" onClick={handleToday}>
                             <Calendar className="w-4 h-4 text-[#aa3bff] flex-shrink-0" />
                             <span className="font-semibold text-gray-800 text-xs sm:text-base whitespace-nowrap">{displayDate}</span>
@@ -149,7 +144,7 @@ const DailyQuotesPage: React.FC = () => {
                             )}
                         </div>
 
-                        <button 
+                        <button
                             onClick={() => handleDateNav('next')}
                             disabled={!hasNext}
                             className={`p-2 rounded-full transition-colors flex-shrink-0 ${!hasNext ? 'opacity-30 cursor-not-allowed' : 'hover:bg-gray-100 text-gray-500'}`}
@@ -172,20 +167,18 @@ const DailyQuotesPage: React.FC = () => {
                     <div className="space-y-6">
                         {quotes.map(q => {
                             const colors = TOPIC_COLORS[q.topic as keyof typeof TOPIC_COLORS] || { bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200" };
-                            const isLiked = currentUser && (q.likedBy || []).some((u:any) => u._id === currentUser._id);
-                            const isSaved = currentUser && (q.savedBy || []).some((u:any) => u._id === currentUser._id);
+                            const isLiked = currentUser && (q.likedBy || []).some((u: any) => u._id === currentUser._id);
+                            const isSaved = currentUser && (q.savedBy || []).some((u: any) => u._id === currentUser._id);
 
                             return (
                                 <div
                                     key={q._id}
                                     className="flex items-start gap-4 border-b border-gray-200 py-6 hover:bg-gray-50 transition-colors px-2 rounded group relative"
                                 >
-                                    {/* Position Number Overlay - subtle */}
                                     <div className="absolute top-2 right-4 text-6xl font-black text-gray-100/50 pointer-events-none select-none" style={{ fontFamily: "sans-serif" }}>
                                         #{q.position}
                                     </div>
 
-                                    {/* Avatar */}
                                     <div className="flex items-start gap-4 flex-shrink-0">
                                         {q.authorAvatar ? (
                                             <img
@@ -201,7 +194,6 @@ const DailyQuotesPage: React.FC = () => {
                                         )}
                                     </div>
 
-                                    {/* Content */}
                                     <div className="flex-1 min-w-0">
                                         <div className="mb-3">
                                             <p className="text-sm font-semibold text-gray-900">{q.author}</p>
@@ -226,32 +218,28 @@ const DailyQuotesPage: React.FC = () => {
 
                                         <hr className="border-gray-200 mb-3" />
 
-                                        {/* Actions */}
                                         <div className="flex items-center gap-1 relative z-10">
                                             <button
-                                                className={`flex items-center gap-2 px-3 py-2 rounded text-sm font-semibold transition-colors ${
-                                                    isLiked
-                                                    ? "text-[#1e2d40] hover:opacity-90"
-                                                    : "text-gray-500 hover:bg-gray-100 hover:text-gray-800"
-                                                }`}
+                                                className={`flex items-center gap-2 px-3 py-2 rounded text-sm font-semibold transition-colors ${isLiked
+                                                        ? "text-[#1e2d40] hover:opacity-90"
+                                                        : "text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+                                                    }`}
                                                 onClick={() => handleAction('like', q._id)}
                                             >
                                                 <ThumbsUp
-                                                    className={`w-[18px] h-[18px] transition-all ${
-                                                        isLiked
-                                                        ? "text-[#1e2d40] fill-[#1e2d40] stroke-[#1e2d40] stroke-[1.5]"
-                                                        : "text-gray-500"
-                                                    }`}
+                                                    className={`w-[18px] h-[18px] transition-all ${isLiked
+                                                            ? "text-[#1e2d40] fill-[#1e2d40] stroke-[#1e2d40] stroke-[1.5]"
+                                                            : "text-gray-500"
+                                                        }`}
                                                 />
                                                 like
                                             </button>
 
                                             <button
-                                                className={`flex items-center gap-2 px-3 py-2 rounded text-sm font-semibold transition-colors ${
-                                                    activeCommentId === q._id
-                                                    ? "text-[#1e2d40]"
-                                                    : "text-gray-700 hover:bg-gray-100 hover:text-gray-800"
-                                                }`}
+                                                className={`flex items-center gap-2 px-3 py-2 rounded text-sm font-semibold transition-colors ${activeCommentId === q._id
+                                                        ? "text-[#1e2d40]"
+                                                        : "text-gray-700 hover:bg-gray-100 hover:text-gray-800"
+                                                    }`}
                                                 onClick={() => setActiveCommentId(activeCommentId === q._id ? null : q._id)}
                                             >
                                                 <MessageSquare className="w-[18px] h-[18px]" />
@@ -277,7 +265,6 @@ const DailyQuotesPage: React.FC = () => {
                                             </span>
                                         </div>
 
-                                        {/* Expandable Comments */}
                                         {activeCommentId === q._id && (
                                             <div className="mt-4">
                                                 <CommentSection
@@ -298,10 +285,10 @@ const DailyQuotesPage: React.FC = () => {
                 )}
             </main>
             <Footer />
-             <LikesModal 
-              isOpen={isLikesModalOpen} 
-              onClose={() => setIsLikesModalOpen(false)} 
-              likers={selectedLikers} 
+            <LikesModal
+                isOpen={isLikesModalOpen}
+                onClose={() => setIsLikesModalOpen(false)}
+                likers={selectedLikers}
             />
         </div>
     );

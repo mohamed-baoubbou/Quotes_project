@@ -1,12 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import User from "../../../database/models/Users.js";
 
-/**
- * adminMiddleware — must be applied AFTER authMiddleware.
- * Fetches the user from DB and verifies role === "admin".
- * Using a DB lookup (not a JWT claim) so the check cannot
- * be bypassed by crafting a custom token.
- */
 const adminMiddleware = async (req: Request, res: Response, next: NextFunction): Promise<any> => {
     try {
         const user = await User.findById(req.user!.id).select("role ban");

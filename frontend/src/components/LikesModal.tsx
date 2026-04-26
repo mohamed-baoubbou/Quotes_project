@@ -32,7 +32,7 @@ const LikesModal: React.FC<LikesModalProps> = ({ isOpen, onClose, likers }) => {
     try {
       const action = isFollowing ? "unfollow" : "follow";
       const res = await axios.post(`${API}/api/users/${targetId}/${action}`);
-      
+
       if (currentUser) {
         let newFollowing = [...(currentUser.following || [])];
         if (isFollowing) {
@@ -55,16 +55,15 @@ const LikesModal: React.FC<LikesModalProps> = ({ isOpen, onClose, likers }) => {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div 
+      <div
         className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-center justify-between px-6 py-3 border-1 border-b border-gray-100 bg-gray-50">
           <h2 className="text-lg font-bold text-[#1f2937] capitalize">
             Likes
           </h2>
-          <button 
+          <button
             onClick={onClose}
             className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500"
           >
@@ -72,7 +71,6 @@ const LikesModal: React.FC<LikesModalProps> = ({ isOpen, onClose, likers }) => {
           </button>
         </div>
 
-        {/* List */}
         <div className="max-h-[60vh] overflow-y-auto custom-scrollbar p-2">
           {likers.length > 0 ? (
             likers.map((liker) => {
@@ -81,13 +79,13 @@ const LikesModal: React.FC<LikesModalProps> = ({ isOpen, onClose, likers }) => {
               const isPending = pendingIds.has(liker._id);
 
               return (
-                <div 
-                  key={liker._id} 
+                <div
+                  key={liker._id}
                   className="flex items-center justify-between p-3 hover:bg-gray-50 rounded-xl transition-colors group"
                 >
                   <div className="flex items-center gap-3">
-                    <img 
-                      src={liker.avatar || "/profile.png"} 
+                    <img
+                      src={liker.avatar || "/profile.png"}
                       alt={liker.firstName}
                       className="w-12 h-12 rounded-full object-cover border border-gray-100 shadow-sm"
                     />
@@ -105,18 +103,17 @@ const LikesModal: React.FC<LikesModalProps> = ({ isOpen, onClose, likers }) => {
                     <button
                       onClick={() => handleToggleFollow(liker._id, isFollowing)}
                       disabled={isPending}
-                      className={`flex items-center  w-24 gap-2 px-4 py-1.5 rounded text-sm font-bold transition-all ${
-                        isFollowing 
-                        ? "bg-gray-100 text-gray-700 hover:bg-gray-200" 
-                        : "bg-[#283d58]  text-white hover:bg-gray-700 shadow-md hover:shadow-lg active:scale-95"
-                      }`}
+                      className={`flex items-center  w-24 gap-2 px-4 py-1.5 rounded text-sm font-bold transition-all ${isFollowing
+                          ? "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                          : "bg-[#283d58]  text-white hover:bg-gray-700 shadow-md hover:shadow-lg active:scale-95"
+                        }`}
                     >
                       {isPending ? (
                         <Loader2 size={16} className="animate-spin w-" />
                       ) : isFollowing ? (
-                          <div className="flex mx-auto">
-                            <span>Following</span>
-                          </div>
+                        <div className="flex mx-auto">
+                          <span>Following</span>
+                        </div>
                       ) : (
                         <div className="flex mx-auto">
                           <span>Follow</span>

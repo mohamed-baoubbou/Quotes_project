@@ -82,7 +82,7 @@ const Header: React.FC<HeaderProps> = ({ name_topic }) => {
     axios
       .get("http://localhost:5000/api/quotes/topics")
       .then((res) => setAllTags(res.data || []))
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -197,10 +197,8 @@ const Header: React.FC<HeaderProps> = ({ name_topic }) => {
   return (
     <header className="w-full bg-[#1e2d40] shadow-[0_2px_8px_rgba(0,0,0,0.35)] shrink-0 font-sans relative z-40">
 
-      {/* ── Main bar ── */}
       <div className="flex items-center justify-between px-4 sm:px-6 lg:px-14 py-4 gap-4">
 
-        {/* Logo */}
         <div className="flex items-center gap-2 flex-shrink-0">
           <i className="fa-solid fa-feather-pointed text-[#e0e8f0] text-3xl sm:text-4xl" />
           <div>
@@ -215,7 +213,6 @@ const Header: React.FC<HeaderProps> = ({ name_topic }) => {
           </div>
         </div>
 
-        {/* Desktop Nav */}
         <nav className="hidden lg:flex gap-5 items-center text-sm text-[#c8d8e8] flex-shrink-0">
           <Link to="/" className="hover:text-white transition-colors">Home</Link>
           <Link to="/authors" className="hover:text-white transition-colors">Authors</Link>
@@ -239,7 +236,6 @@ const Header: React.FC<HeaderProps> = ({ name_topic }) => {
           )}
         </nav>
 
-        {/* Desktop Search */}
         <div ref={searchRef} className="relative hidden md:block flex-shrink-0">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#7a90a4]" />
           <input
@@ -266,10 +262,8 @@ const Header: React.FC<HeaderProps> = ({ name_topic }) => {
           )}
         </div>
 
-        {/* Right actions */}
         <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
 
-          {/* Mobile search toggle */}
           <button
             className="md:hidden text-[#c8d8e8] hover:text-white transition-colors p-1"
             onClick={() => setMobileSearchOpen(v => !v)}
@@ -278,7 +272,6 @@ const Header: React.FC<HeaderProps> = ({ name_topic }) => {
             <Search className="w-5 h-5" />
           </button>
 
-          {/* Notifications */}
           <div ref={notifRef} className="relative">
             <button
               onClick={() => setNotifOpen((v) => !v)}
@@ -341,7 +334,6 @@ const Header: React.FC<HeaderProps> = ({ name_topic }) => {
             )}
           </div>
 
-          {/* Friends icon — hidden on small mobile */}
           <Link to="/friends" className="hidden sm:block p-1">
             <Users className="w-[18px] h-[18px] text-[#c8d8e8] hover:text-white transition-colors" />
           </Link>
@@ -402,7 +394,6 @@ const Header: React.FC<HeaderProps> = ({ name_topic }) => {
             </div>
           )}
 
-          {/* Hamburger */}
           <button
             className="lg:hidden text-[#c8d8e8] hover:text-white transition-colors p-1 ml-1"
             onClick={() => setMobileMenuOpen(v => !v)}
@@ -413,7 +404,6 @@ const Header: React.FC<HeaderProps> = ({ name_topic }) => {
         </div>
       </div>
 
-      {/* Mobile search bar */}
       {mobileSearchOpen && (
         <div className="md:hidden px-4 pb-4 border-t border-[#2e4258] pt-3">
           <div className="relative">
@@ -444,19 +434,16 @@ const Header: React.FC<HeaderProps> = ({ name_topic }) => {
         </div>
       )}
 
-      {/* Mobile nav drawer overlay */}
       {mobileMenuOpen && (
-        <div 
+        <div
           className="lg:hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 transition-opacity"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
 
-      {/* Mobile nav drawer panel */}
-      <nav 
-        className={`lg:hidden fixed top-0 right-0 h-full w-72 bg-[#1a2636] shadow-2xl z-50 transform transition-transform duration-300 ease-in-out flex flex-col ${
-          mobileMenuOpen ? "translate-x-0" : "translate-x-full"
-        }`}
+      <nav
+        className={`lg:hidden fixed top-0 right-0 h-full w-72 bg-[#1a2636] shadow-2xl z-50 transform transition-transform duration-300 ease-in-out flex flex-col ${mobileMenuOpen ? "translate-x-0" : "translate-x-full"
+          }`}
       >
         <div className="flex items-center justify-between p-4 border-b border-[#2e4258]">
           <span className="font-bold text-white text-xl" style={{ fontFamily: "'Dancing Script', cursive" }}>Menu</span>
@@ -464,7 +451,7 @@ const Header: React.FC<HeaderProps> = ({ name_topic }) => {
             <X className="w-6 h-6" />
           </button>
         </div>
-        
+
         <div className="flex flex-col px-4 py-2 text-[#c8d8e8] text-sm overflow-y-auto flex-1">
           {[
             { to: "/", label: "Home" },
@@ -484,7 +471,7 @@ const Header: React.FC<HeaderProps> = ({ name_topic }) => {
             </>
           )}
         </div>
-        
+
         {!isAuthenticated && (
           <div className="p-4 border-t border-[#2e4258] flex flex-col gap-3">
             <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="w-full text-center py-3 border border-[#2e4258] rounded-xl hover:bg-[#253545] transition-colors text-white">Login</Link>

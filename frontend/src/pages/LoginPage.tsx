@@ -77,7 +77,6 @@ const LoginPage: React.FC = () => {
     <div className="min-h-screen bg-[#0b1622] flex items-center justify-center px-4">
       <div className="w-full max-w-md bg-[#1e2d40] rounded-2xl shadow-2xl p-8">
 
-        {/* HEADER */}
         <div className="flex flex-col items-center mb-6">
           <div className="w-14 h-14 rounded-full bg-[#243a55] flex items-center justify-center mb-3">
             <svg
@@ -100,14 +99,12 @@ const LoginPage: React.FC = () => {
           </h2>
         </div>
 
-        {/* ERROR */}
         {error && (
           <div className="mb-4 bg-red-500/10 border border-red-500/30 text-red-400 text-sm rounded-lg p-3 text-center">
             {error}
           </div>
         )}
 
-        {/* BAN MESSAGE */}
         {banData && (
           <div className="mb-4 bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-center">
             <p className="text-red-400 font-semibold mb-1">
@@ -125,7 +122,6 @@ const LoginPage: React.FC = () => {
           </div>
         )}
 
-        {/* FORM */}
         <form onSubmit={handleSubmit} className="space-y-4">
           <input
             type="email"
@@ -165,14 +161,12 @@ const LoginPage: React.FC = () => {
           </button>
         </form>
 
-        {/* DIVIDER */}
         <div className="my-6 flex items-center gap-3">
           <div className="flex-1 h-px bg-[#2b405a]" />
           <span className="text-sm text-gray-300">OR</span>
           <div className="flex-1 h-px bg-[#2b405a]" />
         </div>
 
-        {/* GOOGLE */}
         <div className="flex justify-center">
           <GoogleLogin
             onSuccess={handleGoogleSuccess}
@@ -184,7 +178,6 @@ const LoginPage: React.FC = () => {
           />
         </div>
 
-        {/* FOOTER */}
         <p className="mt-6 text-center text-sm text-gray-300">
           Don&apos;t have an account?{" "}
           <Link

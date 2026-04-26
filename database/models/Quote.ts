@@ -79,17 +79,11 @@ const quoteSchema = new Schema<IQuoteDocument>(
       },
     ],
 
-    /* =========================
-       🔥 EXPLANATION
-    ========================= */
     explanation: {
       type: String,
-      default: null, // ola "" ila bghiti empty string
+      default: null,
     },
 
-    /* =========================
-       🔥 LIKES
-    ========================= */
     likedBy: [
       {
         type: mongoose.Schema.Types.ObjectId,
@@ -97,9 +91,6 @@ const quoteSchema = new Schema<IQuoteDocument>(
       },
     ],
 
-    /* =========================
-       💬 COMMENTS
-    ========================= */
     comments: [
       {
         userId: {

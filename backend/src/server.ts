@@ -15,6 +15,7 @@ import { fileURLToPath } from "url";
 import socketHandler from "./socket/socket.js";
 import http from "http";
 import { Server } from "socket.io";
+import cron from "node-cron";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -28,7 +29,6 @@ app.use(cors());
 app.use(express.json());
 app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
-// MongoDB Connection
 const MONGODB_URI = "mongodb://localhost:27017/Quotes";
 
 mongoose
@@ -41,36 +41,30 @@ const server = http.createServer(app);
 
 const io = new Server(server, {
     cors: {
-        origin: "http://localhost:5173", // React
+        origin: "http://localhost:5173",
         methods: ["GET", "POST"],
     },
 });
 
-// connection
 app.set("io", io);
 
-// socket events
 io.on("connection", (socket) => {
     console.log("🟢 user connected:", socket.id);
 
-    // 👤 Join personal notification room so we can send targeted notifications
     socket.on("join-user", (userId: string) => {
         socket.join(userId);
         console.log(`👤 User joined personal room: ${userId}`);
     });
 
-    // join quote room
     socket.on("join-quote", (quoteId: string) => {
         socket.join(`quote-${quoteId}`);
         console.log("joined:", quoteId);
     });
 
-    // leave quote room
     socket.on("leave-quote", (quoteId: string) => {
         socket.leave(`quote-${quoteId}`);
     });
 
-    // 🚀 dispatch notifications from external scripts (like scrap.ts)
     socket.on("dispatch-notification", (notif: any) => {
         io.to(notif.receiver.toString()).emit("new-notification", notif);
     });
@@ -80,14 +74,12 @@ io.on("connection", (socket) => {
     });
 });
 
-// ── MongoDB Indexes (idempotent — safe to run on every restart) ──────────────
 mongoose.connection.once("open", async () => {
     try {
         await Quote.collection.createIndex({ actor: 1 });
         await Quote.collection.createIndex({ tags: 1 });
         await Quote.collection.createIndex({ createdAt: -1 });
         await Quote.collection.createIndex({ likedBy: 1 });
-        // Compound indexes for the most common sorted queries
         await Quote.collection.createIndex({ actor: 1, createdAt: -1 });
         await Quote.collection.createIndex({ tags: 1, createdAt: -1 });
         console.log("✅ MongoDB indexes ensured");
@@ -96,9 +88,6 @@ mongoose.connection.once("open", async () => {
     }
 });
 
-// ── Simple in-memory TTL cache ───────────────────────────────────────────────
-// Avoids re-running expensive aggregations on every page load.
-// Keys expire after `ttlMs` milliseconds.
 const _cache = new Map<string, { value: any; expiresAt: number }>();
 function getCached(key: string): any {
     const entry = _cache.get(key);
@@ -128,7 +117,6 @@ const MODEL = process.env.HF_MODEL || "Qwen/Qwen2.5-7B-Instruct";
 const URL = "https://router.huggingface.co/v1/chat/completions";
 
 
-///////////Author
 
 async function generateAuthorBio(authorName: string): Promise<string> {
     const prompt = `
@@ -205,7 +193,6 @@ The response should be one flowing paragraph.
     );
 }
 
-///////Quote
 
 
 async function generateQuoteExplanation(quoteText: string, authorName: string): Promise<string> {
@@ -296,9 +283,8 @@ If year is unknown:
 }
 
 app.get("/api/author-bio/:name", async (req: Request, res: Response): Promise<any> => {
-    const authorName = decodeURIComponent(req.params.name);
+    const authorName = decodeURIComponent(req.params.name as string);
 
-    // Check ila parameter kayn
     if (!authorName || authorName.trim() === "") {
         return res.status(400).json({
             error: "Author name is missing",
@@ -352,7 +338,7 @@ app.get("/api/quote-explanation", async (req: Request, res: Response): Promise<a
 
 app.post("/api/author/:name_author/ensure-bio", async (req: Request, res: Response): Promise<any> => {
     try {
-        const name = decodeURIComponent(req.params.name_author);
+        const name = decodeURIComponent(req.params.name_author as string);
         if (!name || name.trim() === "") {
             return res.status(400).json({ error: "Author name is missing" });
         }
@@ -394,7 +380,7 @@ app.post("/api/author/:name_author/ensure-bio", async (req: Request, res: Respon
 
 app.post("/api/author/:name_author/bio", async (req: Request, res: Response): Promise<any> => {
     try {
-        const name = decodeURIComponent(req.params.name_author);
+        const name = decodeURIComponent(req.params.name_author as string);
         const bio = (req.body?.bio || "").trim();
 
         if (!name || name.trim() === "") {
@@ -457,7 +443,6 @@ app.patch("/api/quote/:id", async (req: Request, res: Response): Promise<any> =>
     }
 });
 
-// POST /api/quote/:id/toggle-like — like or unlike a quote
 app.post("/api/quote/:id/toggle-like", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const userId = req.user!.id;
@@ -471,10 +456,8 @@ app.post("/api/quote/:id/toggle-like", authMiddleware, async (req: Request, res:
         const isLiked = quote.likedBy && quote.likedBy.some((id) => id.toString() === userId);
 
         if (isLiked) {
-            // Unlike
             quote.likedBy = quote.likedBy.filter((id) => id.toString() !== userId) as any;
         } else {
-            // Like
             if (!quote.likedBy) quote.likedBy = [];
             quote.likedBy.push(userId as any);
         }
@@ -482,13 +465,11 @@ app.post("/api/quote/:id/toggle-like", authMiddleware, async (req: Request, res:
         await quote.save();
         const updatedQuote = await Quote.findById(quoteId).populate(quotePopulate);
 
-        // 🔥 SOCKET EMIT (broadcast to everyone)
         req.app.get("io").emit("quote-liked", {
             quoteId: updatedQuote!._id.toString(),
             likedBy: updatedQuote!.likedBy,
         });
 
-        // clear old scattered cache pattern calls from previous edit
         clearCachesForQuote(updatedQuote);
 
         res.json({
@@ -502,20 +483,16 @@ app.post("/api/quote/:id/toggle-like", authMiddleware, async (req: Request, res:
     }
 });
 
-// Helper for comment user population
 const quotePopulate: any[] = [
     { path: "comments.userId", select: "firstName lastName avatar" },
     { path: "comments.replies.userId", select: "firstName lastName avatar" },
     { path: "likedBy", select: "firstName lastName avatar" },
 ];
 
-// POST /api/quote/:id/comment — add a comment
-// ✅ FIX: Use authMiddleware so userId is extracted from the verified JWT token,
-//         not from the request body (which the client never sent).
 app.post("/api/quote/:id/comment", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const { comment } = req.body;
-        const userId = req.user!.id; // ✅ from verified token
+        const userId = req.user!.id;
 
         if (!comment) {
             return res.status(400).json({ message: "Comment is required" });
@@ -563,14 +540,12 @@ app.post("/api/quote/:id/comment", authMiddleware, async (req: Request, res: Res
             moderation = JSON.parse(rawResText);
         } catch (e) {
             console.error("n8n did not return valid JSON:", rawResText);
-            // Default to 'good' if we couldn't parse the response, so app doesn't break
             moderation = { status: "good" };
         }
 
         console.log("🛡️ Moderation raw response:", moderation);
         console.log("🛡️ Moderation status:", moderation.status);
 
-        // 🛡️ If moderation flagged the comment as bad, remove it and reject
         if (moderation.status === "bad") {
             quote.comments.pull(newComment._id);
             await quote.save();
@@ -599,14 +574,13 @@ app.post("/api/quote/:id/comment", authMiddleware, async (req: Request, res: Res
     }
 });
 
-// PATCH /api/quote/:id/comment/:commentId — edit a comment
 app.patch("/api/quote/:id/comment/:commentId", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const { comment } = req.body;
         const quote = await Quote.findById(req.params.id);
         if (!quote) return res.status(404).json({ message: "Quote not found" });
 
-        const commentDoc = quote.comments.id(req.params.commentId);
+        const commentDoc = quote.comments.id(req.params.commentId as string);
         if (!commentDoc) return res.status(404).json({ message: "Comment not found" });
 
         if (commentDoc.userId.toString() !== req.user!.id) {
@@ -618,10 +592,9 @@ app.patch("/api/quote/:id/comment/:commentId", authMiddleware, async (req: Reque
 
         const updatedQuote = await Quote.findById(req.params.id).populate(quotePopulate);
 
-        // 🔥 SOCKET EMIT
         req.app.get("io").to(`quote-${req.params.id}`).emit("comment-updated", {
             quoteId: req.params.id,
-            comment: updatedQuote!.comments.id(req.params.commentId),
+            comment: updatedQuote!.comments.id(req.params.commentId as string),
         });
         clearCachesForQuote(updatedQuote);
 
@@ -631,13 +604,12 @@ app.patch("/api/quote/:id/comment/:commentId", authMiddleware, async (req: Reque
     }
 });
 
-// DELETE /api/quote/:id/comment/:commentId — delete a comment
 app.delete("/api/quote/:id/comment/:commentId", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const quote = await Quote.findById(req.params.id);
         if (!quote) return res.status(404).json({ message: "Quote not found" });
 
-        const commentDoc = quote.comments.id(req.params.commentId);
+        const commentDoc = quote.comments.id(req.params.commentId as string);
         if (!commentDoc) return res.status(404).json({ message: "Comment not found" });
 
         if (commentDoc.userId.toString() !== req.user!.id) {
@@ -649,7 +621,6 @@ app.delete("/api/quote/:id/comment/:commentId", authMiddleware, async (req: Requ
 
         const updatedQuote = await Quote.findById(req.params.id).populate(quotePopulate);
 
-        // 🔥 SOCKET EMIT
         req.app.get("io").to(`quote-${req.params.id}`).emit("comment-deleted", {
             quoteId: req.params.id,
             commentId: req.params.commentId,
@@ -662,21 +633,15 @@ app.delete("/api/quote/:id/comment/:commentId", authMiddleware, async (req: Requ
     }
 });
 
-/**
- * DELETE /api/comments/:id
- * GLOBAL ADMIN ENDPOINT: allows admins to delete any comment without needing the quoteId.
- */
 app.delete("/api/comments/:id", authMiddleware, adminMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const commentId = req.params.id;
-        // Find the quote that contains this comment
         const quote = await Quote.findOne({ "comments._id": commentId });
 
         if (!quote) {
             return res.status(404).json({ message: "Comment not found" });
         }
 
-        // Remove the comment from the array
         quote.comments.pull(commentId);
         await quote.save();
 
@@ -685,7 +650,6 @@ app.delete("/api/comments/:id", authMiddleware, adminMiddleware, async (req: Req
 
 
 
-        // 🔥 SOCKET EMIT: Broadcast to the specific quote room
         req.app.get("io").to(`quote-${quote._id.toString()}`).emit("comment-deleted", {
             quoteId: quote._id.toString(),
             commentId: commentId,
@@ -699,14 +663,13 @@ app.delete("/api/comments/:id", authMiddleware, adminMiddleware, async (req: Req
     }
 });
 
-// POST /api/quote/:id/comment/:commentId/toggle-like — like/unlike a comment
 app.post("/api/quote/:id/comment/:commentId/toggle-like", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const userId = req.user!.id;
         const quote = await Quote.findById(req.params.id);
         if (!quote) return res.status(404).json({ message: "Quote not found" });
 
-        const comment = quote.comments.id(req.params.commentId);
+        const comment = quote.comments.id(req.params.commentId as string);
         if (!comment) return res.status(404).json({ message: "Comment not found" });
 
         if (!comment.likes) comment.likes = [];
@@ -721,7 +684,6 @@ app.post("/api/quote/:id/comment/:commentId/toggle-like", authMiddleware, async 
         await quote.save();
         const updatedQuote = await Quote.findById(req.params.id).populate(quotePopulate);
 
-        // 🔥 NOTIFICATION EMIT FOR COMMENT LIKE
         if (!isLiked && comment.userId.toString() !== userId) {
             const senderUser = await User.findById(userId).select("firstName lastName");
             if (senderUser) {
@@ -738,10 +700,9 @@ app.post("/api/quote/:id/comment/:commentId/toggle-like", authMiddleware, async 
             }
         }
 
-        // 🔥 SOCKET EMIT
         req.app.get("io").to(`quote-${req.params.id}`).emit("comment-updated", {
             quoteId: req.params.id,
-            comment: updatedQuote!.comments.id(req.params.commentId),
+            comment: updatedQuote!.comments.id(req.params.commentId as string),
         });
         clearCachesForQuote(updatedQuote);
 
@@ -751,7 +712,6 @@ app.post("/api/quote/:id/comment/:commentId/toggle-like", authMiddleware, async 
     }
 });
 
-// POST /api/quote/:id/comment/:commentId/reply — add a reply to a comment
 app.post("/api/quote/:id/comment/:commentId/reply", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const { text } = req.body;
@@ -760,7 +720,7 @@ app.post("/api/quote/:id/comment/:commentId/reply", authMiddleware, async (req: 
         const quote = await Quote.findById(req.params.id);
         if (!quote) return res.status(404).json({ message: "Quote not found" });
 
-        const comment = quote.comments.id(req.params.commentId);
+        const comment = quote.comments.id(req.params.commentId as string);
         if (!comment) return res.status(404).json({ message: "Comment not found" });
 
         if (!comment.replies) comment.replies = [];
@@ -773,7 +733,6 @@ app.post("/api/quote/:id/comment/:commentId/reply", authMiddleware, async (req: 
         await quote.save();
         const updatedQuote = await Quote.findById(req.params.id).populate(quotePopulate);
 
-        // 🔥 NOTIFICATION EMIT FOR COMMENT REPLY
         const replierId = req.user!.id;
         if (comment.userId.toString() !== replierId) {
             const senderUser = await User.findById(replierId).select("firstName lastName");
@@ -792,10 +751,9 @@ app.post("/api/quote/:id/comment/:commentId/reply", authMiddleware, async (req: 
             }
         }
 
-        // 🔥 SOCKET EMIT
         req.app.get("io").to(`quote-${req.params.id}`).emit("comment-updated", {
             quoteId: req.params.id,
-            comment: updatedQuote!.comments.id(req.params.commentId),
+            comment: updatedQuote!.comments.id(req.params.commentId as string),
         });
         clearCachesForQuote(updatedQuote);
 
@@ -842,7 +800,7 @@ app.get("/api/quotes/sources/random", async (req: Request, res: Response): Promi
             currentPage: page,
         };
 
-        setCached(cacheKey, responseObj, 5 * 60 * 1000); // 5 minutes cache
+        setCached(cacheKey, responseObj, 5 * 60 * 1000);
         res.json(responseObj);
     } catch (err: any) {
         res.status(500).json({ message: err.message });
@@ -871,19 +829,15 @@ app.get("/api/quotes/author", async (req: Request, res: Response): Promise<any> 
     try {
         const name = (req.query.name as string) || "Oscar Wilde";
 
-        // 1️⃣ نفس الاسم بالضبط (NO regex → باش ما يطلعش العدد غلط)
         const matchStage = { actor: name };
 
-        // 2️⃣ total quotes (correct count)
         const totalQuotes = await Quote.countDocuments(matchStage);
 
-        // 3️⃣ random 3 quotes
         const quotes = await Quote.aggregate([
             { $match: matchStage },
             { $sample: { size: 3 } },
         ]);
 
-        // 4️⃣ response
         res.json({
             author: name,
             totalQuotes,
@@ -994,20 +948,16 @@ app.get("/api/author/:name_author", async (req: Request, res: Response): Promise
         if (cached) return res.json(cached);
 
         const result = await Quote.aggregate([
-            // 1️⃣ Quotes ديال author
             { $match: { actor: name } },
 
-            // 2️⃣ نضيف tagsCount لكل quote (length ديال tags ديالها)
             {
                 $addFields: {
                     tagsCount: { $size: { $ifNull: ["$tags", []] } },
                 },
             },
 
-            // 3️⃣ ترتيب حديث
             { $sort: { createdAt: -1 } },
 
-            // 4️⃣ نجمع data ديال author + sample tags
             {
                 $group: {
                     _id: null,
@@ -1019,7 +969,6 @@ app.get("/api/author/:name_author", async (req: Request, res: Response): Promise
                 },
             },
 
-            // 5️⃣ نعمل flatten و unique tags
             {
                 $addFields: {
                     uniqueTags: {
@@ -1053,7 +1002,6 @@ app.get("/api/author/:name_author", async (req: Request, res: Response): Promise
                 },
             },
 
-            // 6️⃣ lookup related authors
             {
                 $lookup: {
                     from: "quotes",
@@ -1083,7 +1031,6 @@ app.get("/api/author/:name_author", async (req: Request, res: Response): Promise
                 },
             },
 
-            // 7️⃣ best quote by likes
             {
                 $facet: {
                     mainData: [
@@ -1098,7 +1045,6 @@ app.get("/api/author/:name_author", async (req: Request, res: Response): Promise
                 },
             },
 
-            // 8️⃣ clean output
             {
                 $project: {
                     quotes: { $arrayElemAt: ["$mainData.quotes", 0] },
@@ -1123,7 +1069,6 @@ app.get("/api/author/:name_author", async (req: Request, res: Response): Promise
             tagsCountUnique: 0,
         };
 
-        // Populate comments for the author's quotes
         if (finalResult.quotes && finalResult.quotes.length > 0) {
             finalResult.quotes = await Quote.populate(finalResult.quotes, quotePopulate);
         }
@@ -1135,9 +1080,7 @@ app.get("/api/author/:name_author", async (req: Request, res: Response): Promise
     }
 });
 
-// ── User Social Routes ──────────────────────────────────────
 
-// GET /api/users — all users except the logged-in one, with isFollowing flag
 app.get("/api/users", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const currentUserId = req.user!.id;
@@ -1148,7 +1091,6 @@ app.get("/api/users", authMiddleware, async (req: Request, res: Response): Promi
         const currentUser = await User.findById(currentUserId).select("following");
         const myFollowingIds = currentUser?.following || [];
 
-        // Aggregation pipeline to prioritize meaningful connections
         const pipeline: any[] = [
             { $match: { _id: { $ne: new mongoose.Types.ObjectId(currentUserId) } } },
             {
@@ -1171,20 +1113,16 @@ app.get("/api/users", authMiddleware, async (req: Request, res: Response): Promi
             { $sort: { relScore: -1, createdAt: -1 } },
         ];
 
-        // For total users Count
         const countPipeline = [...pipeline, { $count: "total" }];
         const countResult = await User.aggregate(countPipeline);
         const totalUsers = countResult.length > 0 ? countResult[0].total : 0;
 
-        // Apply pagination
         pipeline.push({ $skip: skip });
         pipeline.push({ $limit: limit });
         pipeline.push({ $project: { password: 0 } });
 
         const users = await User.aggregate(pipeline);
 
-        // Map mutual connections
-        // Find users I already follow who are following ANY of the users in this page
         const userIds = users.map((u: any) => u._id);
 
         const myConnections = myFollowingIds.length > 0
@@ -1203,7 +1141,7 @@ app.get("/api/users", authMiddleware, async (req: Request, res: Response): Promi
                     friend.following.some((targetId: any) => targetId.equals(u._id))
                 )
                 .map((friend: any) => ({
-                    _id: friend._id,   // ✅ added
+                    _id: friend._id,
                     firstName: friend.firstName,
                     lastName: friend.lastName,
                     avatar: friend.avatar || "/profile.png",
@@ -1227,7 +1165,6 @@ app.get("/api/users", authMiddleware, async (req: Request, res: Response): Promi
     }
 });
 
-// POST /api/users/:id/follow — follow another user
 app.post("/api/users/:id/follow", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const currentUserId = req.user!.id;
@@ -1267,7 +1204,6 @@ app.post("/api/users/:id/follow", authMiddleware, async (req: Request, res: Resp
     }
 });
 
-// POST /api/users/:id/unfollow — unfollow a user
 app.post("/api/users/:id/unfollow", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const currentUserId = req.user!.id;
@@ -1285,7 +1221,6 @@ app.post("/api/users/:id/unfollow", authMiddleware, async (req: Request, res: Re
     }
 });
 
-// GET /api/users/:id/followers
 app.get("/api/users/:id/followers", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const targetId = req.params.id;
@@ -1313,7 +1248,6 @@ app.get("/api/users/:id/followers", authMiddleware, async (req: Request, res: Re
     }
 });
 
-// GET /api/users/:id/following
 app.get("/api/users/:id/following", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const targetId = req.params.id;
@@ -1346,7 +1280,6 @@ app.get("/api/users/:id/following", authMiddleware, async (req: Request, res: Re
     }
 });
 
-// PUT /api/users/profile — update user profile data
 app.put("/api/users/profile", authMiddleware, upload.single("avatar"), async (req: Request, res: Response): Promise<any> => {
     try {
         const userId = req.user!.id;
@@ -1389,16 +1322,12 @@ app.put("/api/users/profile", authMiddleware, upload.single("avatar"), async (re
     }
 });
 
-// GET /api/users/:id/profile — get user profile page data
 
 app.get("/api/users/:id/profile", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const targetId = req.params.id;
         const currentUserId = req.user ? req.user.id : null;
 
-        // =========================
-        // GET TARGET USER
-        // =========================
         const user = await User.findById(targetId)
             .select("-password -__v")
             .lean();
@@ -1407,18 +1336,12 @@ app.get("/api/users/:id/profile", authMiddleware, async (req: Request, res: Resp
             return res.status(404).json({ message: "User not found" });
         }
 
-        // =========================
-        // FOLLOWERS + FOLLOWING COUNT
-        // =========================
         const followersCount = await User.countDocuments({
             following: targetId,
         });
 
         const followingCount = ((user as any).following || []).length;
 
-        // =========================
-        // IS FOLLOWING
-        // =========================
         let isFollowing = false;
 
         if (currentUserId) {
@@ -1428,7 +1351,7 @@ app.get("/api/users/:id/profile", authMiddleware, async (req: Request, res: Resp
 
             const myFollowing = ((currentUser?.following as any[]) || []).map(String);
 
-            isFollowing = myFollowing.includes(targetId);
+            isFollowing = myFollowing.includes(targetId as string);
         }
         let mutualFriends: any[] = [];
 
@@ -1447,9 +1370,6 @@ app.get("/api/users/:id/profile", authMiddleware, async (req: Request, res: Resp
                 .lean();
         }
 
-        // =========================
-        // COMMENTS POPULATE
-        // =========================
         const commentPopulate = {
             path: "comments.userId",
             select: "-password -__v",
@@ -1469,9 +1389,6 @@ app.get("/api/users/:id/profile", authMiddleware, async (req: Request, res: Resp
             .populate(quotePopulate)
             .lean();
 
-        // =========================
-        // RESPONSE
-        // =========================
         return res.json({
             user: {
                 ...user,
@@ -1490,7 +1407,6 @@ app.get("/api/users/:id/profile", authMiddleware, async (req: Request, res: Resp
     }
 });
 
-// POST /api/users/:id/report — Report a user
 app.post("/api/users/:id/report", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const targetId = req.params.id;
@@ -1510,12 +1426,10 @@ app.post("/api/users/:id/report", authMiddleware, async (req: Request, res: Resp
             return res.status(404).json({ message: "User not found" });
         }
 
-        // Initialize reports object if it doesn't exist
         if (!targetUser.reports) {
             targetUser.reports = { totalReports: 0, history: [] };
         }
 
-        // Check for duplicate reports
         const alreadyReported = targetUser.reports.history.some(
             (r) => r.reporterId && r.reporterId.toString() === reporterId
         );
@@ -1590,11 +1504,6 @@ app.put("/api/notification/read/:id", authMiddleware, async (req: Request, res: 
     }
 });
 
-// ═══════════════════════════════════════════════════════════
-// ── ADMIN ROUTES (authMiddleware + adminMiddleware required) ──
-// ═══════════════════════════════════════════════════════════
-
-// GET /api/admin/quotes — all quotes, paginated + searchable
 app.get("/api/admin/quotes", authMiddleware, adminMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const page = parseInt(req.query.page as string) || 1;
@@ -1628,7 +1537,6 @@ app.get("/api/admin/quotes", authMiddleware, adminMiddleware, async (req: Reques
     }
 });
 
-// DELETE /api/admin/quotes/:id — hard-delete a quote
 app.delete("/api/admin/quotes/:id", authMiddleware, adminMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const quote = await Quote.findByIdAndDelete(req.params.id);
@@ -1640,7 +1548,6 @@ app.delete("/api/admin/quotes/:id", authMiddleware, adminMiddleware, async (req:
     }
 });
 
-// GET /api/admin/users — all users, paginated + searchable
 app.get("/api/admin/users", authMiddleware, adminMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const page = parseInt(req.query.page as string) || 1;
@@ -1680,10 +1587,9 @@ app.get("/api/admin/users", authMiddleware, adminMiddleware, async (req: Request
     }
 });
 
-// POST /api/admin/users/:id/ban — ban a user
 app.post("/api/admin/users/:id/ban", authMiddleware, adminMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
-        const { reason, until } = req.body; // until = ISO date string or null (permanent)
+        const { reason, until } = req.body;
         const targetId = req.params.id;
 
         if (targetId === req.user!.id) {
@@ -1705,7 +1611,6 @@ app.post("/api/admin/users/:id/ban", authMiddleware, adminMiddleware, async (req
         };
         await target.save();
 
-        // 🔴 Real-time kick — emit to the banned user's socket room
         req.app.get("io").to(targetId.toString()).emit("user-banned", {
             ban: {
                 isBanned: true,
@@ -1721,7 +1626,6 @@ app.post("/api/admin/users/:id/ban", authMiddleware, adminMiddleware, async (req
     }
 });
 
-// POST /api/admin/users/:id/unban — lift a ban
 app.post("/api/admin/users/:id/unban", authMiddleware, adminMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const target = await User.findById(req.params.id);
@@ -1737,11 +1641,6 @@ app.post("/api/admin/users/:id/unban", authMiddleware, adminMiddleware, async (r
     }
 });
 
-// ═══════════════════════════════════════════════════════════
-// ── DAILY QUOTES ROUTES ─────────────────────────────────────
-// ═══════════════════════════════════════════════════════════
-
-/** Returns today's date as YYYY-MM-DD (UTC) */
 function getTodayDate(): string {
     return new Date().toISOString().split("T")[0];
 }
@@ -1753,9 +1652,7 @@ const dailyQuotePopulate: any[] = [
     { path: "savedBy", select: "firstName lastName avatar" },
 ];
 
-// ── Public ────────────────────────────────────────────────────
 
-// GET /api/daily-quotes/today
 app.get("/api/daily-quotes/today", async (req: Request, res: Response): Promise<any> => {
     try {
         const today = getTodayDate();
@@ -1768,11 +1665,10 @@ app.get("/api/daily-quotes/today", async (req: Request, res: Response): Promise<
     }
 });
 
-// GET /api/daily-quotes/date/:date  (YYYY-MM-DD)
 app.get("/api/daily-quotes/date/:date", async (req: Request, res: Response): Promise<any> => {
     try {
         const { date } = req.params;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date as string)) {
             return res.status(400).json({ message: "Invalid date format. Use YYYY-MM-DD" });
         }
         const quotes = await DailyQuote.find({ date, isActive: true })
@@ -1784,7 +1680,6 @@ app.get("/api/daily-quotes/date/:date", async (req: Request, res: Response): Pro
     }
 });
 
-// GET /api/daily-quotes/history?page=1&limit=10
 app.get("/api/daily-quotes/history", async (req: Request, res: Response): Promise<any> => {
     try {
         const page = parseInt(req.query.page as string) || 1;
@@ -1792,11 +1687,10 @@ app.get("/api/daily-quotes/history", async (req: Request, res: Response): Promis
         const skip = (page - 1) * limit;
 
         const all = await DailyQuote.distinct("date");
-        all.sort((a: string, b: string) => b.localeCompare(a)); // newest first
+        all.sort((a: string, b: string) => b.localeCompare(a));
 
         const sliced = all.slice(skip, skip + limit);
 
-        // Get count per date
         const counts = await DailyQuote.aggregate([
             { $match: { date: { $in: sliced } } },
             { $group: { _id: "$date", count: { $sum: 1 } } },
@@ -1814,7 +1708,6 @@ app.get("/api/daily-quotes/history", async (req: Request, res: Response): Promis
     }
 });
 
-// GET /api/daily-quotes/:id (Fetch a single daily quote mapping it to match regular Quote properties)
 app.get("/api/daily-quotes/:id", async (req: Request, res: Response): Promise<any> => {
     try {
         const quote = await DailyQuote.findById(req.params.id).populate(dailyQuotePopulate);
@@ -1829,16 +1722,14 @@ app.get("/api/daily-quotes/:id", async (req: Request, res: Response): Promise<an
             savedBy: quote.savedBy,
             comments: quote.comments,
             shares: quote.shares,
-            explanation: "", // Daily quotes don't currently have explanations
+            explanation: "",
         });
     } catch (err: any) {
         res.status(500).json({ message: err.message });
     }
 });
 
-// ── Auth-protected interactions ───────────────────────────────
 
-// POST /api/daily-quotes/:id/toggle-like
 app.post("/api/daily-quotes/:id/toggle-like", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const userId = req.user!.id;
@@ -1854,7 +1745,6 @@ app.post("/api/daily-quotes/:id/toggle-like", authMiddleware, async (req: Reques
         await quote.save();
         const updated = await DailyQuote.findById(req.params.id).populate(dailyQuotePopulate);
 
-        // 📡 Broadcast to ALL clients — same event shape Quotes.tsx, UserShow.tsx etc. already handle
         req.app.get("io").emit("quote-liked", {
             quoteId: req.params.id,
             likedBy: updated!.likedBy,
@@ -1866,7 +1756,6 @@ app.post("/api/daily-quotes/:id/toggle-like", authMiddleware, async (req: Reques
     }
 });
 
-// POST /api/daily-quotes/:id/toggle-save
 app.post("/api/daily-quotes/:id/toggle-save", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const userId = req.user!.id;
@@ -1888,11 +1777,10 @@ app.post("/api/daily-quotes/:id/toggle-save", authMiddleware, async (req: Reques
 
 
 
-// POST /api/daily-quotes/:id/comment
 app.post("/api/daily-quotes/:id/comment", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const { comment } = req.body;
-        const userId = req.user!.id; // extracted from token
+        const userId = req.user!.id;
 
         if (!comment) return res.status(400).json({ message: "Comment is required" });
 
@@ -1936,7 +1824,6 @@ app.post("/api/daily-quotes/:id/comment", authMiddleware, async (req: Request, r
         console.log("🛡️ Moderation raw response (Daily Quote):", moderation);
         console.log("🛡️ Moderation status (Daily Quote):", moderation.status);
 
-        // 🛡️ If moderation flagged the comment as bad, remove it and reject
         if (moderation.status === "bad") {
             quote.comments.pull(newCommentId);
             await quote.save();
@@ -1950,7 +1837,6 @@ app.post("/api/daily-quotes/:id/comment", authMiddleware, async (req: Request, r
         const updated = await DailyQuote.findById(req.params.id).populate(dailyQuotePopulate);
         const last = updated!.comments[updated!.comments.length - 1];
 
-        // 📡 Real-time: broadcast new comment to everyone viewing this daily quote
         req.app.get("io").to(`quote-${req.params.id}`).emit("comment-added", {
             quoteId: req.params.id,
             comment: last,
@@ -1962,16 +1848,14 @@ app.post("/api/daily-quotes/:id/comment", authMiddleware, async (req: Request, r
     }
 });
 
-// DELETE /api/daily-quotes/:id/comment/:commentId
 app.delete("/api/daily-quotes/:id/comment/:commentId", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const quote = await DailyQuote.findById(req.params.id);
         if (!quote) return res.status(404).json({ message: "Quote not found" });
 
-        const commentDoc = quote.comments.id(req.params.commentId);
+        const commentDoc = quote.comments.id(req.params.commentId as string);
         if (!commentDoc) return res.status(404).json({ message: "Comment not found" });
 
-        // Allow owner OR admin to delete
         if (commentDoc.userId.toString() !== req.user!.id && req.user!.role !== "admin") {
             return res.status(403).json({ message: "You can only delete your own comments" });
         }
@@ -1985,7 +1869,6 @@ app.delete("/api/daily-quotes/:id/comment/:commentId", authMiddleware, async (re
     }
 });
 
-// PATCH /api/daily-quotes/:id/comment/:commentId  (edit)
 app.patch("/api/daily-quotes/:id/comment/:commentId", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const { comment } = req.body;
@@ -1994,7 +1877,7 @@ app.patch("/api/daily-quotes/:id/comment/:commentId", authMiddleware, async (req
         const quote = await DailyQuote.findById(req.params.id);
         if (!quote) return res.status(404).json({ message: "Quote not found" });
 
-        const commentDoc = quote.comments.id(req.params.commentId);
+        const commentDoc = quote.comments.id(req.params.commentId as string);
         if (!commentDoc) return res.status(404).json({ message: "Comment not found" });
 
         if (commentDoc.userId.toString() !== req.user!.id) {
@@ -2010,14 +1893,13 @@ app.patch("/api/daily-quotes/:id/comment/:commentId", authMiddleware, async (req
     }
 });
 
-// POST /api/daily-quotes/:id/comment/:commentId/toggle-like
 app.post("/api/daily-quotes/:id/comment/:commentId/toggle-like", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const userId = req.user!.id;
         const quote = await DailyQuote.findById(req.params.id);
         if (!quote) return res.status(404).json({ message: "Quote not found" });
 
-        const commentDoc = quote.comments.id(req.params.commentId);
+        const commentDoc = quote.comments.id(req.params.commentId as string);
         if (!commentDoc) return res.status(404).json({ message: "Comment not found" });
 
         if (!commentDoc.likes) commentDoc.likes = [];
@@ -2029,9 +1911,8 @@ app.post("/api/daily-quotes/:id/comment/:commentId/toggle-like", authMiddleware,
         }
         await quote.save();
         const updated = await DailyQuote.findById(req.params.id).populate(dailyQuotePopulate);
-        const updatedComment = updated!.comments.id(req.params.commentId);
+        const updatedComment = updated!.comments.id(req.params.commentId as string);
 
-        // 🔔 Notification: only when liking (not unliking) and not liking own comment
         if (!isLiked && commentDoc.userId.toString() !== userId) {
             const sender = await User.findById(userId).select("firstName lastName");
             if (sender) {
@@ -2050,7 +1931,6 @@ app.post("/api/daily-quotes/:id/comment/:commentId/toggle-like", authMiddleware,
             }
         }
 
-        // 📡 Real-time: update comment for everyone in this quote's room
         req.app.get("io").to(`quote-${req.params.id}`).emit("comment-updated", {
             quoteId: req.params.id,
             comment: updatedComment,
@@ -2062,7 +1942,6 @@ app.post("/api/daily-quotes/:id/comment/:commentId/toggle-like", authMiddleware,
     }
 });
 
-// POST /api/daily-quotes/:id/comment/:commentId/reply
 app.post("/api/daily-quotes/:id/comment/:commentId/reply", authMiddleware, async (req: Request, res: Response): Promise<any> => {
     try {
         const { text } = req.body;
@@ -2071,7 +1950,7 @@ app.post("/api/daily-quotes/:id/comment/:commentId/reply", authMiddleware, async
         const quote = await DailyQuote.findById(req.params.id);
         if (!quote) return res.status(404).json({ message: "Quote not found" });
 
-        const commentDoc = quote.comments.id(req.params.commentId);
+        const commentDoc = quote.comments.id(req.params.commentId as string);
         if (!commentDoc) return res.status(404).json({ message: "Comment not found" });
 
         if (!commentDoc.replies) commentDoc.replies = [];
@@ -2083,9 +1962,8 @@ app.post("/api/daily-quotes/:id/comment/:commentId/reply", authMiddleware, async
         } as any);
         await quote.save();
         const updated = await DailyQuote.findById(req.params.id).populate(dailyQuotePopulate);
-        const updatedComment = updated!.comments.id(req.params.commentId);
+        const updatedComment = updated!.comments.id(req.params.commentId as string);
 
-        // 🔔 Notification: notify comment owner about the reply
         const replierId = req.user!.id;
         if (commentDoc.userId.toString() !== replierId) {
             const sender = await User.findById(replierId).select("firstName lastName");
@@ -2106,7 +1984,6 @@ app.post("/api/daily-quotes/:id/comment/:commentId/reply", authMiddleware, async
             }
         }
 
-        // 📡 Real-time: push updated comment (with new reply) to everyone in the room
         req.app.get("io").to(`quote-${req.params.id}`).emit("comment-updated", {
             quoteId: req.params.id,
             comment: updatedComment,
@@ -2118,13 +1995,9 @@ app.post("/api/daily-quotes/:id/comment/:commentId/reply", authMiddleware, async
     }
 });
 
-// ── Auto-Generation & Cron Job ───────────────────────────────────
 
-import cron from "node-cron";
 
-/**
- * Automates the generation of 8 daily quotes for a given date.
- */
+
 async function generateDailyQuotes(dateString: string): Promise<void> {
     try {
         const existingCount = await DailyQuote.countDocuments({ date: dateString });
@@ -2140,12 +2013,10 @@ async function generateDailyQuotes(dateString: string): Promise<void> {
 
         const topics = ["motivation", "life", "success", "love", "wisdom"];
 
-        // Fetch random quotes equal to the missing positions
         const pool = await Quote.aggregate([{ $sample: { size: missing.length } }]);
 
         const docs = missing.map((pos, i) => {
             const rq: any = pool[i] || {};
-            // Make sure language exists on the source quote or fallback
             return {
                 text: rq.quote || "No quote available",
                 author: rq.actor || "Unknown",
@@ -2165,18 +2036,15 @@ async function generateDailyQuotes(dateString: string): Promise<void> {
     }
 }
 
-// 1. Run exactly at midnight every day
+
 cron.schedule("0 0 * * *", async () => {
     const today = getTodayDate();
     console.log(`[Cron] Midnight triggered. Generating quotes for ${today}...`);
     await generateDailyQuotes(today);
 });
 
-// 2. Server Startup Guard
-// If the server boots up and today's quotes are missing (e.g. server was down at midnight), generate them.
 generateDailyQuotes(getTodayDate());
 
-// Auth Routes
 app.use("/api/auth", authRoutes);
 
 server.listen(PORT, () => {

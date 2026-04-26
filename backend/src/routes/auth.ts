@@ -8,9 +8,6 @@ import User from "../../../database/models/Users.js";
 const router = express.Router();
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
-/* ─────────────────────────────────────────────
-   FUNCTION: AUTO UNBAN
-───────────────────────────────────────────── */
 const handleBanExpiration = async (user: any): Promise<boolean> => {
     if (!user?.ban?.isBanned) return false;
 
@@ -19,15 +16,12 @@ const handleBanExpiration = async (user: any): Promise<boolean> => {
         user.ban.reason = null;
         user.ban.until = null;
         await user.save();
-        return false; // unbanned
+        return false;
     }
 
-    return true; // still banned
+    return true;
 };
 
-/* ─────────────────────────────────────────────
-   SIGNUP
-───────────────────────────────────────────── */
 router.post("/signup", async (req: Request, res: Response): Promise<any> => {
     try {
         const { firstName, lastName, email, password, confirmPassword } = req.body;
@@ -70,9 +64,6 @@ router.post("/signup", async (req: Request, res: Response): Promise<any> => {
     }
 });
 
-/* ─────────────────────────────────────────────
-   LOGIN (EMAIL / PASSWORD)
-───────────────────────────────────────────── */
 router.post("/login", async (req: Request, res: Response): Promise<any> => {
     try {
         const { email, password } = req.body;
@@ -112,9 +103,6 @@ router.post("/login", async (req: Request, res: Response): Promise<any> => {
     }
 });
 
-/* ─────────────────────────────────────────────
-   GET ME
-───────────────────────────────────────────── */
 router.get("/me", async (req: Request, res: Response): Promise<any> => {
     const authHeader = req.header("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
@@ -136,9 +124,6 @@ router.get("/me", async (req: Request, res: Response): Promise<any> => {
     }
 });
 
-/* ─────────────────────────────────────────────
-   GOOGLE LOGIN
-───────────────────────────────────────────── */
 router.post("/google", async (req: Request, res: Response): Promise<any> => {
     try {
         const { credential } = req.body;

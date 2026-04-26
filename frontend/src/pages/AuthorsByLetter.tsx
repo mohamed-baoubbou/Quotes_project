@@ -24,7 +24,6 @@ const AuthorsByLetter: React.FC = () => {
       .then((res) => {
         const data = res.data as string[];
 
-        // regex للفلترة بالحرف بلا ما نبدلو الاسم
         const regex = new RegExp(`^${letter}`, "i");
 
         const unique = Array.from(new Set(data));
@@ -47,7 +46,6 @@ const AuthorsByLetter: React.FC = () => {
       });
   }, [letter, page]);
 
-  // 🔥 pagination ذكية
   const getPagination = () => {
     const pages: (number | string)[] = [];
     const delta = 2;
@@ -76,7 +74,6 @@ const AuthorsByLetter: React.FC = () => {
       <Header />
 
       <main className="max-w-[90rem] mx-auto px-4 py-20">
-        {/* Header */}
         <div className="mb-14">
           <Link
             to="/authors"
@@ -98,14 +95,12 @@ const AuthorsByLetter: React.FC = () => {
           <div className="w-20 h-1.5 bg-[#4a3fa0] rounded-full" />
         </div>
 
-        {/* Loading */}
         {loading ? (
           <div className="flex justify-center py-20">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#4a3fa0]" />
           </div>
         ) : authors.length > 0 ? (
           <>
-            {/* Authors Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {authors.map((author, index) => (
                 <div
@@ -130,9 +125,7 @@ const AuthorsByLetter: React.FC = () => {
               ))}
             </div>
 
-            {/* Pagination */}
             <div className="flex justify-center items-center gap-2 mt-16 flex-wrap">
-              {/* Prev */}
               <button
                 disabled={page === 1}
                 onClick={() =>
@@ -147,7 +140,6 @@ const AuthorsByLetter: React.FC = () => {
                 ←
               </button>
 
-              {/* Numbers */}
               {getPagination().map((p, i) =>
                 p === "..." ? (
                   <span key={i} className="px-2 text-gray-400">
@@ -170,7 +162,6 @@ const AuthorsByLetter: React.FC = () => {
                 )
               )}
 
-              {/* Next */}
               <button
                 disabled={page === totalPages}
                 onClick={() =>

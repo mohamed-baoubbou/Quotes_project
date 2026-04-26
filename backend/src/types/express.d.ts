@@ -1,10 +1,21 @@
-// Augment Express Request to include the `user` property set by authMiddleware
-declare namespace Express {
-  interface Request {
-    user?: {
-      id: string;
-      role?: string;
-      [key: string]: any;
-    };
+
+declare global {
+  namespace Express {
+    interface Request {
+      user?: {
+        id: string;
+        role?: "user" | "admin";
+        firstName?: string;
+        lastName?: string;
+        email?: string;
+        [key: string]: any;
+      };
+
+      body: any;
+      params: any;
+      query: any;
+    }
   }
 }
+
+export { };

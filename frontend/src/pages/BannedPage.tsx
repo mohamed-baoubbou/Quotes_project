@@ -10,7 +10,6 @@ const BannedPage: React.FC = () => {
   const ban = user?.ban;
   const isPermanent = !ban?.until;
 
-  // Days remaining for temporary bans
   const daysRemaining = ban?.until
     ? Math.max(0, Math.ceil((new Date(ban.until).getTime() - Date.now()) / 86_400_000))
     : null;
@@ -24,14 +23,12 @@ const BannedPage: React.FC = () => {
     <div className="min-h-screen bg-[#1e2d40] flex items-center justify-center px-4 py-16">
       <div className="w-full max-w-lg">
 
-        {/* Icon */}
         <div className="flex justify-center mb-8">
           <div className="w-24 h-24 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center">
             <ShieldOff className="w-12 h-12 text-red-400" />
           </div>
         </div>
 
-        {/* Card */}
         <div className="bg-[#253545] rounded-2xl border border-red-500/20 shadow-2xl p-8 text-center">
           <h1 className="text-3xl font-bold text-white mb-2">Account Suspended</h1>
 
@@ -77,7 +74,6 @@ const BannedPage: React.FC = () => {
             </>
           )}
 
-          {/* Reason */}
           {ban?.reason && (
             <div className="bg-[#1e2d40] border border-[#2e4258] rounded-xl px-4 py-3 mb-8 text-left">
               <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">
