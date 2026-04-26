@@ -1,4 +1,4 @@
-import express from "express";
+import express, { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
@@ -11,7 +11,7 @@ const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 /* ─────────────────────────────────────────────
    FUNCTION: AUTO UNBAN
 ───────────────────────────────────────────── */
-const handleBanExpiration = async (user) => {
+const handleBanExpiration = async (user: any): Promise<boolean> => {
     if (!user?.ban?.isBanned) return false;
 
     if (user.ban.until && new Date(user.ban.until) < new Date()) {
@@ -28,7 +28,7 @@ const handleBanExpiration = async (user) => {
 /* ─────────────────────────────────────────────
    SIGNUP
 ───────────────────────────────────────────── */
-router.post("/signup", async (req, res) => {
+router.post("/signup", async (req: Request, res: Response): Promise<any> => {
     try {
         const { firstName, lastName, email, password, confirmPassword } = req.body;
 
@@ -73,7 +73,7 @@ router.post("/signup", async (req, res) => {
 /* ─────────────────────────────────────────────
    LOGIN (EMAIL / PASSWORD)
 ───────────────────────────────────────────── */
-router.post("/login", async (req, res) => {
+router.post("/login", async (req: Request, res: Response): Promise<any> => {
     try {
         const { email, password } = req.body;
 
@@ -115,7 +115,7 @@ router.post("/login", async (req, res) => {
 /* ─────────────────────────────────────────────
    GET ME
 ───────────────────────────────────────────── */
-router.get("/me", async (req, res) => {
+router.get("/me", async (req: Request, res: Response): Promise<any> => {
     const authHeader = req.header("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
         return res.status(401).json({ message: "No token" });
@@ -123,7 +123,7 @@ router.get("/me", async (req, res) => {
 
     try {
         const token = authHeader.split(" ")[1];
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallback_secret");
+        const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallback_secret") as any;
 
         const user = await User.findById(decoded.user.id).select("-password");
         if (!user) return res.status(404).json({ message: "User not found" });
@@ -139,7 +139,7 @@ router.get("/me", async (req, res) => {
 /* ─────────────────────────────────────────────
    GOOGLE LOGIN
 ───────────────────────────────────────────── */
-router.post("/google", async (req, res) => {
+router.post("/google", async (req: Request, res: Response): Promise<any> => {
     try {
         const { credential } = req.body;
         if (!credential) {
@@ -152,7 +152,7 @@ router.post("/google", async (req, res) => {
         });
 
         const payload = ticket.getPayload();
-        const { email, given_name, family_name, picture } = payload;
+        const { email, given_name, family_name, picture } = payload!;
 
         let user = await User.findOne({ email });
 

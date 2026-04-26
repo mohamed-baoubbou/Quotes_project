@@ -1,9 +1,8 @@
-// @ts-nocheck
 import axios from "axios";
 import * as cheerio from "cheerio";
 import mongoose from "mongoose";
 import Quote from "../../database/models/Quote.js";
-import cron from 'node-cron';
+import cron from "node-cron";
 import User from "../../database/models/Users.js";
 import notification from "../../database/models/notification.js";
 import { io } from "socket.io-client";
@@ -13,16 +12,12 @@ const socket = io("http://localhost:5000");
 
 const MONGODB_URI = "mongodb://127.0.0.1:27017/Quotes";
 
-
-
-
-
-function extractQuoteFields($, el) {
+function extractQuoteFields($: cheerio.CheerioAPI, el: any): { quote: string; actor: string; quoteAvatar: string | null; tags: string[] } {
   const $text = $(el).find(".quoteText");
 
   // 1️⃣ Extract actor & avatar BEFORE removing child elements
   const actor = $text.find(".authorOrTitle").first().text().trim();
-  const quoteAvatar = $(el).find("img").attr("src") || null;
+  const quoteAvatar: string | null = $(el).find("img").attr("src") || null;
 
   // 2️⃣ Remove spans/scripts so they don't pollute the quote text
   $text.find("span, script").remove();
@@ -35,10 +30,10 @@ function extractQuoteFields($, el) {
     .trim();
 
   // 4️⃣ Extract tags
-  const tags = [];
+  const tags: string[] = [];
   $(el)
     .find(".quoteFooter .greyText a")
-    .each((_, t) => tags.push($(t).text().trim()));
+    .each((_: number, t: any) => { tags.push($(t).text().trim()); });
 
   return { quote, actor, quoteAvatar, tags };
 }
@@ -46,13 +41,13 @@ function extractQuoteFields($, el) {
 /* ===============================
    SEND NOTIFICATIONS HELPER
 ================================ */
-async function sendNotificationsForNewQuote(newQuote, source) {
+async function sendNotificationsForNewQuote(newQuote: any, source: { type: string }): Promise<void> {
   try {
     // 🔔 Get all users
     const users = await User.find({}, "_id");
 
     // 🔔 Prepare notifications
-    let message;
+    let message: string | undefined;
     if (source.type === "random") {
       message = `🆕 New quote by ${newQuote.actor}`;
     } else if (source.type === "tag") {
@@ -76,7 +71,7 @@ async function sendNotificationsForNewQuote(newQuote, source) {
     });
 
     console.log(`🔔 Sent ${createdNotifs.length} notifications for new quote by ${newQuote.actor}`);
-  } catch (err) {
+  } catch (err: any) {
     console.error(`❌ Error sending notifications:`, err.message);
   }
 }
@@ -84,7 +79,7 @@ async function sendNotificationsForNewQuote(newQuote, source) {
 /* ===============================
    1️⃣ SCRAPE RANDOM PAGE
 ================================ */
-async function scrape_random_page(pageNumber) {
+async function scrape_random_page(pageNumber: number): Promise<boolean> {
   const url = `https://www.goodreads.com/quotes?page=${pageNumber}`;
   console.log(`🎲 Random | page ${pageNumber}`);
 
@@ -150,13 +145,13 @@ async function scrape_random_page(pageNumber) {
     }
 
     return true;
-  } catch (err) {
+  } catch (err: any) {
     console.error(`❌ Error on random page ${pageNumber}:`, err.message);
     return false;
   }
 }
 
-async function getAllTagsFromDB() {
+async function getAllTagsFromDB(): Promise<string[]> {
   const tags = await Quote.distinct("tags");
   console.log(`🏷️ Found ${tags.length} unique tags in DB`);
   return tags;
@@ -165,7 +160,7 @@ async function getAllTagsFromDB() {
 /* ===============================
    2️⃣ SCRAPE BY TAG
 ================================ */
-async function scrape_by_tag(tagName) {
+async function scrape_by_tag(tagName: string): Promise<void> {
   console.log(`🏷️ Starting tag: "${tagName}"`);
 
   for (let page = 1; page <= 100; page++) {
@@ -235,7 +230,7 @@ async function scrape_by_tag(tagName) {
       }
 
       // await sleep(1500);
-    } catch (err) {
+    } catch (err: any) {
       console.error(`❌ Error on tag "${tagName}" page ${page}:`, err.message);
       break;
     }
@@ -247,7 +242,7 @@ async function scrape_by_tag(tagName) {
 /* ===============================
    🚀 MAIN
 ================================ */
-async function main() {
+async function main(): Promise<void> {
   try {
     console.log("🔌 Connecting to MongoDB...");
     await mongoose.connect(MONGODB_URI);
@@ -264,7 +259,7 @@ async function main() {
       // await sleep(1500);
     }
 
-    // 2️⃣ Get all tags currently in DB 
+    // 2️⃣ Get all tags currently in DB
     const tags = await getAllTagsFromDB();
 
     // 3️⃣ Scrape by tag
@@ -282,6 +277,6 @@ async function main() {
   }
 }
 
-cron.schedule('39 12 * * 3', () => {
+cron.schedule("39 12 * * 3", () => {
   main();
 });

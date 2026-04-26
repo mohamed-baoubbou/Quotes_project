@@ -1,7 +1,39 @@
-import mongoose from "mongoose";
+import mongoose, { Schema, Document, Model } from "mongoose";
+
+export interface IDailyReply {
+  userId: mongoose.Types.ObjectId;
+  text: string;
+  createdAt: Date;
+}
+
+export interface IDailyComment {
+  _id: mongoose.Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
+  comment: string;
+  createdAt: Date;
+  likes: mongoose.Types.ObjectId[];
+  replies: IDailyReply[];
+}
+
+export interface IDailyQuoteDocument extends Document {
+  text: string;
+  author: string;
+  authorAvatar: string | null;
+  date: string;
+  topic: "motivation" | "life" | "success" | "love" | "wisdom";
+  language: string;
+  position: number;
+  isActive: boolean;
+  likedBy: mongoose.Types.ObjectId[];
+  savedBy: mongoose.Types.ObjectId[];
+  shares: number;
+  comments: mongoose.Types.DocumentArray<IDailyComment & Document>;
+  createdAt: Date;
+  updatedAt: Date;
+}
 
 // ── Sub-schemas ─────────────────────────────────────────────
-const replySchema = new mongoose.Schema(
+const replySchema = new Schema<IDailyReply>(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     text:   { type: String, required: true },
@@ -10,7 +42,7 @@ const replySchema = new mongoose.Schema(
   { _id: true }
 );
 
-const commentSchema = new mongoose.Schema(
+const commentSchema = new Schema<IDailyComment>(
   {
     userId:    { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     comment:   { type: String, required: true },
@@ -22,7 +54,7 @@ const commentSchema = new mongoose.Schema(
 );
 
 // ── Main schema ──────────────────────────────────────────────
-const dailyQuoteSchema = new mongoose.Schema(
+const dailyQuoteSchema = new Schema<IDailyQuoteDocument>(
   {
     text:        { type: String, required: true },
     author:      { type: String, default: "Unknown" },
@@ -60,4 +92,10 @@ const dailyQuoteSchema = new mongoose.Schema(
 // ── Unique guard: one quote per position per day ─────────────
 dailyQuoteSchema.index({ date: 1, position: 1 }, { unique: true });
 
-export default mongoose.model("DailyQuote", dailyQuoteSchema, "daily_quotes");
+const DailyQuote: Model<IDailyQuoteDocument> = mongoose.model<IDailyQuoteDocument>(
+  "DailyQuote",
+  dailyQuoteSchema,
+  "daily_quotes"
+);
+
+export default DailyQuote;

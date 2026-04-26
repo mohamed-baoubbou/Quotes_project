@@ -1,6 +1,19 @@
-import mongoose from "mongoose";
+import mongoose, { Schema, Document, Model } from "mongoose";
 
-const notificationSchema = new mongoose.Schema(
+export interface INotificationDocument extends Document {
+  receiver: mongoose.Types.ObjectId;
+  sender: mongoose.Types.ObjectId | null;
+  type: "follow" | "like" | "comment" | "new_quote";
+  message: string;
+  isRead: boolean;
+  quoteId?: mongoose.Types.ObjectId;
+  commentId?: mongoose.Types.ObjectId;
+  isDailyQuote: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const notificationSchema = new Schema<INotificationDocument>(
   {
     // شكون غادي توصله notification
     receiver: {
@@ -57,4 +70,9 @@ const notificationSchema = new mongoose.Schema(
   }
 );
 
-export default mongoose.model("Notification", notificationSchema);
+const Notification: Model<INotificationDocument> = mongoose.model<INotificationDocument>(
+  "Notification",
+  notificationSchema
+);
+
+export default Notification;

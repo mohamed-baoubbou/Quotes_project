@@ -1,7 +1,7 @@
 /**
- * automation.js — n8n Comment Moderation REST API
+ * automation.ts — n8n Comment Moderation REST API
  *
- * Mounted at: /api  (registered in server.js)
+ * Mounted at: /api  (registered in server.ts)
  * Endpoints:
  *   GET   /api/comments              — all comments, supports ?last24h=true
  *   POST  /api/comments/report       — push report into user.reports array
@@ -11,7 +11,7 @@
  * Auth: all endpoints require  Authorization: Bearer <token>
  */
 
-import express from "express";
+import express, { Request, Response } from "express";
 import mongoose from "mongoose";
 import Quote from "../../../database/models/Quote.js";
 import User from "../../../database/models/Users.js";
@@ -27,9 +27,9 @@ router.use(authMiddleware);
 // Returns all comments across all quotes, flattened into a single array.
 // Query:  ?last24h=true  →  only comments posted in the last 24 hours
 // ─────────────────────────────────────────────────────────────────────────────
-router.get("/comments", async (req, res) => {
+router.get("/comments", async (req: Request, res: Response): Promise<any> => {
     try {
-        const pipeline = [
+        const pipeline: any[] = [
             { $unwind: "$comments" },
 
             // Optional 24-hour filter (applied after unwind to match on subdoc field)
@@ -70,7 +70,7 @@ router.get("/comments", async (req, res) => {
         const comments = await Quote.aggregate(pipeline);
         return res.json({ count: comments.length, comments });
 
-    } catch (err) {
+    } catch (err: any) {
         console.error("[automation] GET /comments error:", err.message);
         return res.status(500).json({ error: "Failed to fetch comments" });
     }
@@ -81,7 +81,7 @@ router.get("/comments", async (req, res) => {
 // Body: { comment_id, client_id, reason, severity? }
 // Pushes a report entry into the target user's reports.history array.
 // ─────────────────────────────────────────────────────────────────────────────
-router.post("/comments/report", async (req, res) => {
+router.post("/comments/report", async (req: Request, res: Response): Promise<any> => {
     const { comment_id, client_id, reason, severity } = req.body;
 
     if (!comment_id || !client_id || !reason) {
@@ -102,7 +102,7 @@ router.post("/comments/report", async (req, res) => {
         }
 
         const reportEntry = {
-            reporterId: req.user.id,
+            reporterId: req.user!.id,
             reason,
             // We store comment_id + severity in the existing `details` string field
             details:   `comment_id:${comment_id}${severity ? ` | severity:${severity}` : ""}`,
@@ -120,7 +120,7 @@ router.post("/comments/report", async (req, res) => {
             report: reportEntry,
         });
 
-    } catch (err) {
+    } catch (err: any) {
         console.error("[automation] POST /comments/report error:", err.message);
         return res.status(500).json({ error: "Failed to submit report" });
     }
@@ -130,7 +130,7 @@ router.post("/comments/report", async (req, res) => {
 // GET /api/clients/:id/reports
 // Returns totalReports + full history for a specific user (client).
 // ─────────────────────────────────────────────────────────────────────────────
-router.get("/clients/:id/reports", async (req, res) => {
+router.get("/clients/:id/reports", async (req: Request, res: Response): Promise<any> => {
     const { id } = req.params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -154,7 +154,7 @@ router.get("/clients/:id/reports", async (req, res) => {
             },
         });
 
-    } catch (err) {
+    } catch (err: any) {
         console.error("[automation] GET /clients/:id/reports error:", err.message);
         return res.status(500).json({ error: "Failed to fetch reports" });
     }
@@ -166,7 +166,7 @@ router.get("/clients/:id/reports", async (req, res) => {
 // Uses MongoDB positional operator ($) to update the embedded comment in-place.
 // The `flagged` field is added dynamically — no schema migration needed.
 // ─────────────────────────────────────────────────────────────────────────────
-router.patch("/comments/:id/flag", async (req, res) => {
+router.patch("/comments/:id/flag", async (req: Request, res: Response): Promise<any> => {
     const commentId = req.params.id;
     const flagged   = req.body.flagged !== undefined ? Boolean(req.body.flagged) : true;
 
@@ -194,7 +194,7 @@ router.patch("/comments/:id/flag", async (req, res) => {
             comment:   updated,
         });
 
-    } catch (err) {
+    } catch (err: any) {
         console.error("[automation] PATCH /comments/:id/flag error:", err.message);
         return res.status(500).json({ error: "Failed to update flag" });
     }

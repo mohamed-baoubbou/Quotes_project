@@ -1,7 +1,8 @@
 import jwt from "jsonwebtoken";
+import { Request, Response, NextFunction } from "express";
 import User from "../../../database/models/Users.js";
 
-const authMiddleware = async (req, res, next) => {
+const authMiddleware = async (req: Request, res: Response, next: NextFunction): Promise<any> => {
     // Get token from header
     const authHeader = req.header("Authorization");
 
@@ -14,7 +15,7 @@ const authMiddleware = async (req, res, next) => {
 
     try {
         // Verify token
-        const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallback_secret");
+        const decoded = jwt.verify(token, process.env.JWT_SECRET || "fallback_secret") as any;
 
         // Set user id in req object
         req.user = decoded.user;
