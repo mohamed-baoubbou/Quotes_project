@@ -1,0 +1,8 @@
+export const quotePopulate: any[] = [
+  { path: "comments.userId", select: "firstName lastName avatar"
+  },
+  { path: "comments.replies.userId", select: "firstName lastName avatar"
+  },
+  { path: "likedBy", select: "firstName lastName avatar"
+  },
+];

@@ -212,6 +212,66 @@ const Friends: React.FC = () => {
 
         {!loading && !error && (
           <>
+            {/* Mutual Friends Section */}
+            {filteredUsers.some(u => (u.mutualConnections?.length || 0) > 0) && !query && !activeTag && (
+              <div className="mb-12">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="p-2 bg-[#b02060]/10 rounded-xl">
+                    <Users className="w-5 h-5 text-[#b02060]" />
+                  </div>
+                  <h2 className="text-xl font-bold text-[#283d58]">Mutual Enthusiasts</h2>
+                  <span className="text-xs font-bold text-gray-400 uppercase tracking-widest bg-gray-100 px-2 py-1 rounded-md">People you may know</span>
+                </div>
+                <div className="flex gap-4 overflow-x-auto pb-6 -mx-4 px-4 scrollbar-hide">
+                  {filteredUsers
+                    .filter(u => (u.mutualConnections?.length || 0) > 0)
+                    .slice(0, 8)
+                    .map((user) => (
+                      <div
+                        key={`mutual-${user._id}`}
+                        className="flex-shrink-0 w-72 bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all p-5 flex flex-col items-center text-center relative group"
+                      >
+                        <div className="absolute top-3 right-3 flex -space-x-2">
+                          {user.mutualConnections.slice(0, 3).map((m, i) => (
+                            <img
+                              key={m._id || i}
+                              src={m.avatar || "/profile.png"}
+                              alt={m.firstName}
+                              className="w-6 h-6 rounded-full border-2 border-white shadow-sm"
+                              title={`${m.firstName} follows them`}
+                            />
+                          ))}
+                        </div>
+
+                        <Link to={`/user/show/${user._id}`} className="flex flex-col items-center">
+                          <img
+                            src={user.avatar || "/profile.png"}
+                            alt={user.firstName}
+                            className="w-20 h-20 rounded-full object-cover border-4 border-white shadow-lg mb-3"
+                          />
+                          <h3 className="font-bold text-[#283d58] text-lg">{user.firstName} {user.lastName}</h3>
+                          <p className="text-xs text-gray-400 font-medium mb-3">
+                            {user.mutualConnections.length} mutual {user.mutualConnections.length === 1 ? 'connection' : 'connections'}
+                          </p>
+                        </Link>
+
+                        <button
+                          onClick={() => toggleFollow(user._id, isFollowing(user))}
+                          disabled={pendingIds.has(user._id)}
+                          className={`mt-auto w-full py-2 rounded-xl font-bold text-sm transition-all ${isFollowing(user)
+                            ? "bg-gray-100 text-gray-500 hover:bg-red-50 hover:text-red-500"
+                            : "bg-[#283d58] text-white hover:bg-[#1f2f45]"
+                            }`}
+                        >
+                          {pendingIds.has(user._id) ? "..." : isFollowing(user) ? "Unfollow" : "Follow"}
+                        </button>
+                      </div>
+                    ))}
+                </div>
+                <div className="w-full h-px bg-gray-100 mt-4 mb-12" />
+              </div>
+            )}
+
             {filteredUsers.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredUsers.map((user) => {

@@ -248,11 +248,11 @@ const UserShow: React.FC = () => {
     );
   }
 
-  const { user, likedQuotes, commentedQuotes } = profile;
+  const { user, likedQuotes = [], commentedQuotes = [] } = profile || {};
 
   const isOwnProfile = isAuthenticated && currentUser && id === (currentUser._id);
 
-  const joinedDate = new Date(user.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  const joinedDate = user?.createdAt ? new Date(user.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : "N/A";
 
   const displayedQuotes = activeTab === "liked" ? likedQuotes : commentedQuotes;
 
@@ -266,19 +266,19 @@ const UserShow: React.FC = () => {
           <div className="bg-white rounded-6xl p-8 shadow-[0_2px_15px_-3px_rgba(0,0,0,0.04)] border border-gray-100 flex flex-col items-center text-center relative">
             <div className="relative mb-4">
               <img
-                src={user.avatar && user.avatar !== "" ? user.avatar : "/profile.png"}
-                alt={`${user.firstName} ${user.lastName}`}
+                src={user?.avatar && user.avatar !== "" ? user.avatar : "/profile.png"}
+                alt={`${user?.firstName} ${user?.lastName}`}
                 className="w-28 h-28 rounded-full object-cover shadow-sm border-2 border-white"
               />
             </div>
 
             <h1 className="text-2xl font-bold text-[#1f2937] leading-tight flex items-center justify-center gap-2">
-              {user.firstName} {user.lastName}
+              {user?.firstName} {user?.lastName}
             </h1>
-            <p className="text-gray-500 text-sm font-medium mt-1">@{user.firstName.toLowerCase()}_{user.lastName.toLowerCase()}</p>
+            <p className="text-gray-500 text-sm font-medium mt-1">@{user?.firstName?.toLowerCase()}_{user?.lastName?.toLowerCase()}</p>
 
             <p className="text-gray-700 text-[15px] mt-6 leading-relaxed italic border-b border-gray-100 pb-6 w-full px-2">
-              {user.bio || "Lover of words, seeking inspiration in everyday life. ✨ Sharing thoughts & favorite quotes."}
+              {user?.bio || "Lover of words, seeking inspiration in everyday life. ✨ Sharing thoughts & favorite quotes."}
             </p>
 
             <div className="flex items-center justify-center gap-2 text-sm w-full mt-6 text-gray-800 font-semibold" style={{ cursor: "pointer" }}>
@@ -286,20 +286,20 @@ const UserShow: React.FC = () => {
                 onClick={() => openModal('following')}
                 className="flex gap-1 hover:underline focus:outline-none transition-colors"
               >
-                <span className="text-gray-900">{user.followingCount}</span> <span className="text-gray-500 font-normal">Following</span>
+                <span className="text-gray-900">{user?.followingCount || 0}</span> <span className="text-gray-500 font-normal">Following</span>
               </button>
               <span className="text-gray-300">|</span>
               <button
                 onClick={() => openModal('followers')}
                 className="flex gap-1 hover:underline focus:outline-none transition-colors"
               >
-                <span className="text-gray-900">{user.followersCount}</span> <span className="text-gray-500 font-normal">Followers</span>
+                <span className="text-gray-900">{user?.followersCount || 0}</span> <span className="text-gray-500 font-normal">Followers</span>
               </button>
             </div>
             <p className="text-xs text-gray-400 mt-2 font-medium">Joined {joinedDate}</p>
 
             <div className="flex items-center gap-1.5 text-gray-500 text-sm mt-5 w-full justify-center">
-              {user.country && (
+              {user?.country && (
                 <>
                   <MapPin className="w-4 h-4" />
                   <span>{user.country}</span>
@@ -362,13 +362,13 @@ const UserShow: React.FC = () => {
                   <button
                     onClick={toggleFollow}
                     disabled={pendingFollow || !isAuthenticated}
-                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-[15px] transition-all duration-300 ${user.isFollowing
+                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-[15px] transition-all duration-300 ${user?.isFollowing
                       ? "bg-gray-200 text-gray-600 hover:bg-red-50 hover:text-red-500"
                       : "bg-[#283d58] text-white hover:bg-[#1f2f45]"
                       }`}
                   >
-                    {user.isFollowing ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                    {user.isFollowing ? "Following" : "Follow"}
+                    {user?.isFollowing ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                    {user?.isFollowing ? "Following" : "Follow"}
                   </button>
 
                   <button
@@ -383,7 +383,7 @@ const UserShow: React.FC = () => {
             </div>
 
 
-            {currentUser?.role === "admin" && !isOwnProfile && user.role !== "admin" && (
+            {currentUser?.role === "admin" && !isOwnProfile && user?.role !== "admin" && (
               <button
                 onClick={() => {
                   const reason = window.prompt("Enter reason for permanent ban:");
@@ -391,7 +391,7 @@ const UserShow: React.FC = () => {
                   axios.post(`${API}/api/admin/users/${user._id}/ban`, { reason, until: null }, {
                     headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
                   })
-                    .then(() => alert(`${user.firstName} has been permanently banned.`))
+                    .then(() => alert(`${user?.firstName} has been permanently banned.`))
                     .catch((err) => alert(err.response?.data?.message || "Ban failed"));
                 }}
                 className="w-full mt-3 flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-[15px] transition-all duration-300 bg-red-50 text-red-500 hover:bg-red-100 border border-red-200"
@@ -401,13 +401,13 @@ const UserShow: React.FC = () => {
               </button>
             )}
 
-            {currentUser?.role === "admin" && (user.reports?.totalReports || 0) > 0 && (
+            {currentUser?.role === "admin" && (user?.reports?.totalReports || 0) > 0 && (
               <button
                 onClick={() => setIsReportsHistoryModalOpen(true)}
                 className="w-full mt-3 flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-[15px] transition-all duration-300 bg-amber-50 text-amber-600 hover:bg-amber-100 border border-amber-200"
               >
                 <Flag className="w-4 h-4" />
-                Show all reports ({user.reports?.totalReports})
+                Show all reports ({user?.reports?.totalReports})
               </button>
             )}
           </div>
@@ -649,15 +649,15 @@ const UserShow: React.FC = () => {
                           </Link>
                         )}
 
-                      {isAuthenticated && (!currentUser || u._id !== (currentUser._id)) ? (
+                      {isAuthenticated && (!currentUser || u._id !== (currentUser?._id)) ? (
                         <button
                           onClick={() => toggleModalUserFollow(u._id, u.isFollowing)}
                           className={`ml-2 px-4 py-1.5 text-sm w-24  font-semibold rounded transition border shadow-sm ${u.isFollowing
-                            ? "bg-gray-100 text-gray-700 hover:bg-red-50 text-center hover:text-red-600 border-transparent hover:border-red-100"
+                            ? "bg-gray-100 text-gray-700 hover:bg-gray-200 text-center border-transparent"
                             : "bg-[#283d58] text-white hover:bg-[#1f2f45] border-[#283d58]"
                             }`}
                         >
-                          {u.isFollowing ? "Following" : "Follow"}
+                          {u.isFollowing ? "Unfollow" : "Follow"}
                         </button>
                       ) : (
                         <div className="w-[110px]"></div>
@@ -770,7 +770,7 @@ const UserShow: React.FC = () => {
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-gray-900">Report History</h2>
-                  <p className="text-sm text-gray-500">All reports submitted against {user.firstName}.</p>
+                  <p className="text-sm text-gray-500">All reports submitted against {user?.firstName}.</p>
                 </div>
               </div>
               <button
@@ -782,7 +782,7 @@ const UserShow: React.FC = () => {
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-4">
-              {!user.reports?.history || user.reports.history.length === 0 ? (
+              {!user?.reports?.history || user.reports.history.length === 0 ? (
                 <div className="text-center py-12">
                   <p className="text-gray-400 italic">No reports found for this user.</p>
                 </div>

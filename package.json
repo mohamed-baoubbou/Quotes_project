@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite frontend",
-    "server": "tsx backend/src/server.ts",
+    "server": "tsx backend/src/server2.ts",
     "dev:all": "concurrently \"npm run dev\" \"npm run server\"",
     "build": "tsc -b frontend && vite build frontend",
     "lint": "eslint frontend backend",
